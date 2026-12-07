@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+/*
+ * ACL Academy theme (NFR-4.2, D-5).
+ * Poppins is the only font. Brand colours: #0F3590 primary, #F5925A accent, #F4F1EA page.
+ * Every other colour here is a tint or shade of those two, plus neutral greys
+ * and the status colours that tags need.
+ */
+@theme {
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+
+  /* NFR-4.1 layout breakpoints: tables stack below 600 px, admin sidebar becomes chips below 900 px */
+  --breakpoint-tab: 37.5rem; /* 600px */
+  --breakpoint-nav: 56.25rem; /* 900px */
+
+  --color-page: #f4f1ea;
+
+  --color-primary: #0f3590;
+  --color-primary-50: #eef2fb;
+  --color-primary-100: #d9e1f5;
+  --color-primary-200: #b3c3eb;
+  --color-primary-300: #8199d8;
+  --color-primary-400: #4d6dc2;
+  --color-primary-500: #2a4fae;
+  --color-primary-600: #1a409e;
+  --color-primary-700: #0f3590;
+  --color-primary-800: #0c2a73;
+  --color-primary-900: #091f56;
+  --color-primary-950: #06143a;
+
+  --color-accent: #f5925a;
+  --color-accent-50: #fef4ee;
+  --color-accent-100: #fde6d8;
+  --color-accent-200: #fbcbb0;
+  --color-accent-300: #f8b086;
+  --color-accent-400: #f5925a;
+  --color-accent-500: #ef7a3a;
+  --color-accent-600: #d9612a;
+  --color-accent-700: #b34b22;
+  --color-accent-800: #8c3b1d;
+  --color-accent-900: #6b2e18;
+
+  --color-ink: #1c2233;
+  --color-muted: #5d6475;
+  --color-line: #e4ded2;
+
+  --color-success: #1f7a4d;
+  --color-success-50: #e8f5ee;
+  --color-warning: #9a6200;
+  --color-warning-50: #fdf3dc;
+  --color-danger: #b3261e;
+  --color-danger-50: #fcebea;
+}
+
+@layer base {
+  html {
+    @apply bg-page text-ink antialiased;
+  }
+  body {
+    @apply min-h-dvh font-sans;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary-500;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
