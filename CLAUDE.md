@@ -4,8 +4,9 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 
 ## Status
 
-- Phase 0 (Foundation): done, except deploying staging, which needs ACL's GitHub, Vercel and Sentry accounts.
-- Next: Phase 1 (Auth, roles, schema core).
+- Phase 0 (Foundation): done, except staging deploy (needs ACL's GitHub, Vercel, Sentry accounts).
+- Phase 1 (Auth, roles, schema core): done. Migrated on the dev Supabase project; e2e exit check passes.
+- Next: Phase 2 (Courses, batches, dashboard tiles).
 
 ## Rules for every task
 
@@ -18,6 +19,19 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Payment maths, status rules and access control need unit tests (NFR-6.3).
 - Do not build attendance or lifetime-access requests (D-1, D-2).
 
+## Auth and data access (Phase 1)
+
+- Guards live in `src/server/auth/guards.ts`: `requireAdmin()`, `requireStudent()`, `requireOwnStudent(ownerUserId)`, `requireUser()`, and `apiGuard()` for Route Handlers. Each returns `ctx = { user, ip, db }`.
+- Write through `ctx.db`: it records audit_log rows as that user. The base `prisma` client (src/server/db.ts) is for reads and for system writes that log their own audit entry. Add new business models to `AUDITED_MODELS`.
+- Hard deletes throw (except RateLimit). Archive with `archivedAt`.
+- Sessions are Auth.js JWT cookies; `users.session_version` is checked on every request, so bump it to sign a user out everywhere.
+- Admins must have TOTP 2FA (NFR-1.4). Rescue commands: `npm run admin -- link|reset-2fa|unlock <email>`.
+- File uploads: add the owner type to `FILE_OWNER_RULES` in `src/server/files-policy.ts`, then use `<FileUploader ownerType=...>`.
+- Email wording lives in `src/server/email/templates.ts` and is editable in Settings; send with `sendTemplate()`.
+- Prisma 7: generated client in `src/generated/prisma` (git-ignored, built on install). Migrations need `DIRECT_URL`. Constraints Prisma cannot express go at the end of the migration SQL by hand.
+- Supabase exposes `public` tables through its Data API. Every migration that creates a table ends with `ALTER TABLE "<name>" ENABLE ROW LEVEL SECURITY;` (no policies; the app connects as owner and bypasses RLS). `npm run db:check-rls` fails if any table was missed.
+- E2E helpers (`tests/e2e/helpers.ts`) use plain `pg`, not Prisma: Playwright loads tests as CommonJS and the Prisma 7 client is ES-module only.
+
 ## Conventions
 
 - Theme tokens are in `src/app/globals.css`: `primary-*` (#0F3590), `accent-*` (#F5925A), `bg-page` (#F4F1EA). Poppins only. Course colours come from `COURSE_TONES` in `src/components/kit/tones.ts`.
@@ -29,4 +43,5 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 
 - `npm run dev`, `npm run build`
 - `npm run lint`, `npm run typecheck`, `npm test`, `npm run format`
-- `docker compose up -d` starts local Postgres (used from Phase 1)
+- `npm run db:migrate` (dev), `npm run db:deploy` (staging/prod), `npm run db:seed`
+- `npm run test:e2e` (Playwright; needs database and storage in .env.local)

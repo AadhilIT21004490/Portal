@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { canRead, canUpload, ownerRule, storageKeyFor } from "@/server/files-policy";
+
+describe("file access policy (NFR-1.3, NFR-1.5)", () => {
+  it("only admins upload policy documents", () => {
+    expect(canUpload("admin", "policy_document")).toBe(true);
+    expect(canUpload("student", "policy_document")).toBe(false);
+  });
+
+  it("refuses unknown owner types, including prototype keys", () => {
+    expect(ownerRule("constructor")).toBeNull();
+    expect(ownerRule("__proto__")).toBeNull();
+    expect(canUpload("admin", "anything")).toBe(false);
+    expect(canRead("admin", "anything")).toBe(false);
+  });
+
+  it("builds safe, unique storage keys", () => {
+    const key = storageKeyFor(
+      "policy_document",
+      "f1",
+      "../../Refund policy (v2).pdf",
+      new Date("2026-12-07T00:00:00Z"),
+    );
+    expect(key).toBe("policy_document/2026/f1/.._.._Refund_policy_v2_.pdf");
+    expect(key).not.toContain("/../");
+  });
+});

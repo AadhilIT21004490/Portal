@@ -1,13 +1,14 @@
 import { Globe, Mail } from "lucide-react";
-import { ACL_CONTACT } from "@/config/contact";
 import { WhatsAppLink } from "@/components/kit/whatsapp-link";
+import { getContact } from "@/server/services/settings";
 
-/** ACL contacts in every footer (FR-14.2, FR-15.11). */
-export function SiteFooter() {
+/** ACL contacts in every footer (FR-14.2, FR-15.11), edited in Settings (FR-14.1). */
+export async function SiteFooter() {
+  const contact = await getContact();
   const socials = [
-    { label: "Facebook", url: ACL_CONTACT.facebook },
-    { label: "LinkedIn", url: ACL_CONTACT.linkedin },
-    { label: "Instagram", url: ACL_CONTACT.instagram },
+    { label: "Facebook", url: contact.facebook },
+    { label: "LinkedIn", url: contact.linkedin },
+    { label: "Instagram", url: contact.instagram },
   ];
   return (
     <footer className="mt-12 border-t border-line bg-white/70">
@@ -15,24 +16,24 @@ export function SiteFooter() {
         <p>© {new Date().getFullYear()} ACL Academy</p>
         <ul className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <li>
-            <WhatsAppLink phone={ACL_CONTACT.whatsapp} />
+            <WhatsAppLink phone={contact.whatsapp} />
           </li>
           <li>
             <a
-              href={`mailto:${ACL_CONTACT.email}`}
+              href={`mailto:${contact.email}`}
               className="flex items-center gap-1.5 hover:text-primary"
             >
-              <Mail className="size-4" aria-hidden /> {ACL_CONTACT.email}
+              <Mail className="size-4" aria-hidden /> {contact.email}
             </a>
           </li>
           <li>
             <a
-              href={ACL_CONTACT.website}
+              href={contact.website}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 hover:text-primary"
             >
-              <Globe className="size-4" aria-hidden /> {ACL_CONTACT.websiteLabel}
+              <Globe className="size-4" aria-hidden /> {contact.websiteLabel}
             </a>
           </li>
           {socials.map((s) => (

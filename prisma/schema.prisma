@@ -1,0 +1,191 @@
+// ACL Academy Portal database (docs/SPEC.md B5).
+// Conventions: UUID ids; created_at, updated_at, archived_at (soft delete, NFR-5.3);
+// money NUMERIC(14,2), rates NUMERIC(14,6) (NFR-5.1); timestamps in UTC (timestamptz, NFR-5.4).
+// Constraints Prisma cannot express (CHECKs, functional indexes, triggers) are added
+// by hand at the end of the migration SQL.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  admin
+  student
+
+  @@map("role")
+}
+
+enum AuthTokenPurpose {
+  password_reset
+  set_password
+
+  @@map("auth_token_purpose")
+}
+
+enum FileKind {
+  file
+  link
+
+  @@map("file_kind")
+}
+
+enum FileStatus {
+  pending
+  ready
+
+  @@map("file_status")
+}
+
+/// Admins and students (A1.3). Applicants have no account (FR-16.1).
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  /// Always stored lower-case; unique.
+  email              String    @unique
+  /// Null until the user sets a password from their emailed link (FR-1.2, O-6).
+  passwordHash       String?   @map("password_hash")
+  role               Role
+  name               String
+  phone              String?
+  active             Boolean   @default(true)
+  /// TOTP secret, AES-256-GCM encrypted with AUTH_ENCRYPTION_KEY (NFR-1.4).
+  totpSecret         String?   @map("totp_secret")
+  totpEnabledAt      DateTime? @map("totp_enabled_at") @db.Timestamptz(3)
+  /// Last accepted TOTP time step, so a code cannot be replayed.
+  totpLastStep       Int?      @map("totp_last_step")
+  failedLogins       Int       @default(0) @map("failed_logins")
+  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(3)
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  /// Bumped to sign the user out everywhere (deactivate, password change, 2FA reset).
+  sessionVersion     Int       @default(0) @map("session_version")
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt         DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  authTokens    AuthToken[]
+  notifications Notification[]
+  auditEntries  AuditLog[]     @relation("AuditActor")
+  filesUploaded File[]         @relation("FileUploader")
+
+  @@map("users")
+}
+
+/// One-time links for password reset and first password set. Only the SHA-256 hash is stored.
+model AuthToken {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  purpose    AuthTokenPurpose
+  tokenHash  String           @unique @map("token_hash")
+  expiresAt  DateTime         @map("expires_at") @db.Timestamptz(3)
+  usedAt     DateTime?        @map("used_at") @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt DateTime?        @map("archived_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, purpose])
+  @@map("auth_tokens")
+}
+
+/// Key/value settings: tax rate, contact details, email templates (FR-8.3, FR-14.1).
+model Setting {
+  id         String    @id @default(uuid()) @db.Uuid
+  key        String    @unique
+  value      Json
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  @@map("settings")
+}
+
+/// Suggested (default) rates to LKR. A payment copies and locks its own rate (FR-7.3).
+model ExchangeRate {
+  id            String    @id @default(uuid()) @db.Uuid
+  currency      String    @db.VarChar(3)
+  rateToLkr     Decimal   @map("rate_to_lkr") @db.Decimal(14, 6)
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  @@index([currency, effectiveFrom])
+  @@map("exchange_rates")
+}
+
+/// Append-only audit trail (FR-7.8, NFR-7.1). A trigger blocks UPDATE and DELETE.
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  before    Json?
+  after     Json?
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@index([actorId])
+  @@map("audit_log")
+}
+
+/// Uploaded files and saved links, stored in private object storage (NFR-1.5).
+model File {
+  id           String     @id @default(uuid()) @db.Uuid
+  ownerType    String     @map("owner_type")
+  ownerId      String?    @map("owner_id")
+  kind         FileKind   @default(file)
+  status       FileStatus @default(pending)
+  storageKey   String?    @unique @map("storage_key")
+  url          String?
+  name         String
+  mime         String?
+  size         Int?
+  uploadedById String?    @map("uploaded_by") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt   DateTime?  @map("archived_at") @db.Timestamptz(3)
+
+  uploadedBy User? @relation("FileUploader", fields: [uploadedById], references: [id])
+
+  @@index([ownerType, ownerId])
+  @@map("files")
+}
+
+/// In-app notifications behind the bell (FR-17.1).
+model Notification {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  type       String
+  title      String
+  body       String?
+  link       String?
+  readAt     DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+/// Fixed-window counters for sign-in and form rate limits (NFR-1.6). Rows are disposable.
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int
+
+  @@map("rate_limits")
+}

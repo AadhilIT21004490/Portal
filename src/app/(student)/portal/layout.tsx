@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
-import { NotificationBell } from "@/components/layout/notification-bell";
+import { SignedInBar } from "@/components/layout/signed-in-bar";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { StudentNav } from "@/components/layout/student-nav";
-import { TopBar, UserChip } from "@/components/layout/top-bar";
+import { requireStudent } from "@/server/auth/guards";
 
 export const metadata: Metadata = { title: { default: "My portal", template: "%s · ACL Academy" } };
 
-// Phase 1 adds the signed-in student check; every query filters to their own records (FR-1.3).
-export default function StudentLayout({ children }: { children: React.ReactNode }) {
+// Every student query also filters to the signed-in student's own records (FR-1.3).
+export default async function StudentLayout({ children }: { children: React.ReactNode }) {
+  const { user } = await requireStudent();
   return (
     <div className="flex min-h-dvh flex-col">
-      <TopBar home="/portal">
-        <NotificationBell href="/portal/notifications" />
-        <UserChip name="Student Name" role="Student" />
-      </TopBar>
+      <SignedInBar user={user} />
       <div className="border-b border-line bg-white">
         <div className="mx-auto max-w-5xl px-4">
           <StudentNav />

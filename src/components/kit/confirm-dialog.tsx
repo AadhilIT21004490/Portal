@@ -11,30 +11,51 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-/** Ask before an action such as archive, deactivate or reject (NFR-5.3). */
+/**
+ * Ask before an action such as archive, deactivate or reject (NFR-5.3).
+ * Throw from `onConfirm` to keep it open and show the message.
+ */
 export function ConfirmDialog({
   trigger,
+  open: openProp,
+  onOpenChange,
   title,
   description,
   confirmLabel = "Confirm",
   tone = "primary",
   onConfirm,
 }: {
-  trigger: React.ReactNode;
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description?: string;
   confirmLabel?: string;
   tone?: "primary" | "danger";
   onConfirm: () => Promise<void> | void;
 }) {
-  const [open, setOpen] = React.useState(false);
+  const [ownOpen, setOwnOpen] = React.useState(false);
+  const open = openProp ?? ownOpen;
   const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  function setOpen(o: boolean) {
+    if (openProp === undefined) setOwnOpen(o);
+    onOpenChange?.(o);
+    if (!o) setError(null);
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className="max-w-md">
         <DialogTitle>{title}</DialogTitle>
         {description && <DialogDescription className="mt-2">{description}</DialogDescription>}
+        {error && (
+          <p className="mt-4 rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger" role="alert">
+            {error}
+          </p>
+        )}
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="outline" onClick={() => setOpen(false)} disabled={pending}>
             Cancel
@@ -44,9 +65,12 @@ export function ConfirmDialog({
             disabled={pending}
             onClick={async () => {
               setPending(true);
+              setError(null);
               try {
                 await onConfirm();
                 setOpen(false);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Something went wrong");
               } finally {
                 setPending(false);
               }

@@ -12,6 +12,9 @@ const poppins = Poppins({
   display: "swap",
 });
 
+// Every page reads the session or settings, so nothing is prerendered at build time.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { default: "ACL Academy Portal", template: "%s · ACL Academy" },
   description: "ACL Academy admin and student portal",
