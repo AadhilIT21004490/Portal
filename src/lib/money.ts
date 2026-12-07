@@ -38,3 +38,19 @@ export function formatAmount(amount: MoneyInput): string {
 export function formatMoney(amount: MoneyInput, currency: string): string {
   return `${currency} ${formatAmount(amount)}`;
 }
+
+/**
+ * Parse an amount typed into a form ("50,000", "LKR 50000.5", " 300 ") into a
+ * plain decimal string with two places ("50000.00"). Returns null when it is not
+ * a non-negative amount with at most two decimals that fits NUMERIC(14,2).
+ */
+export function parseMoneyInput(text: string): string | null {
+  const cleaned = text
+    .trim()
+    .replace(/^[A-Za-z]{3}\s*/, "")
+    .replace(/[,\s]/g, "");
+  const m = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(cleaned);
+  if (!m) return null;
+  const whole = m[1]!.replace(/^0+(?=\d)/, "");
+  return `${whole}.${(m[2] ?? "").padEnd(2, "0")}`;
+}

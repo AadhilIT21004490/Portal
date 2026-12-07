@@ -33,3 +33,19 @@ describe("money (NFR-5.1, NFR-4.4)", () => {
     expect(() => toCents("12,000")).toThrow(RangeError);
   });
 });
+
+describe("parseMoneyInput (NFR-5.1)", () => {
+  it("accepts typed amounts and returns two-decimal strings", async () => {
+    const { parseMoneyInput } = await import("@/lib/money");
+    expect(parseMoneyInput("50,000")).toBe("50000.00");
+    expect(parseMoneyInput("LKR 75,000.5")).toBe("75000.50");
+    expect(parseMoneyInput(" 0300 ")).toBe("300.00");
+    expect(parseMoneyInput("0")).toBe("0.00");
+  });
+
+  it("refuses negatives, extra decimals, junk and overflow", async () => {
+    const { parseMoneyInput } = await import("@/lib/money");
+    for (const bad of ["-1", "1.234", "abc", "", "1e5", "1234567890123"])
+      expect(parseMoneyInput(bad)).toBeNull();
+  });
+});

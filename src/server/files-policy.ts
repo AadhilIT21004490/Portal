@@ -13,11 +13,27 @@ export interface FileOwnerRule {
   upload: "admin";
   /** "admin": admins only. Later: "batch", "owner" for student-visible files. */
   read: "admin" | "any_signed_in";
+  /** "required": every file belongs to a record (ownerId), checked to exist before upload. */
+  owner: "none" | "required";
 }
 
 export const FILE_OWNER_RULES: Record<string, FileOwnerRule> = {
   /** Terms and refund policy shown on registration forms (O-4). Public read once forms exist. */
-  policy_document: { kind: "material", maxFiles: 1, upload: "admin", read: "any_signed_in" },
+  policy_document: {
+    kind: "material",
+    maxFiles: 1,
+    upload: "admin",
+    read: "any_signed_in",
+    owner: "none",
+  },
+  /** Materials pre-uploaded per syllabus class number (FR-3.4, FR-5.2). Students see them from Phase 5. */
+  syllabus_material: {
+    kind: "material",
+    maxFiles: 10,
+    upload: "admin",
+    read: "admin",
+    owner: "required",
+  },
 };
 
 export function ownerRule(ownerType: string): FileOwnerRule | null {

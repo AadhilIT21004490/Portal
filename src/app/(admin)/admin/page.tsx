@@ -1,7 +1,11 @@
+import Link from "next/link";
 import { BellRing, CalendarClock, LayoutGrid, Plus } from "lucide-react";
+import { CourseTile } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
+import { requireAdmin } from "@/server/auth/guards";
+import { dashboardTiles } from "@/server/services/courses";
 
 export const metadata = { title: "Dashboard" };
 
@@ -14,16 +18,20 @@ function Empty({ icon: Icon, text }: { icon: typeof LayoutGrid; text: string }) 
   );
 }
 
-/** Dashboard shell (FR-2.x). Filled in by phases 2, 4, 7 and 8. */
-export default function AdminDashboard() {
+/** Dashboard (FR-2.x): course tiles from Phase 2; payments, finance and alerts in phases 4, 7 and 8. */
+export default async function AdminDashboard() {
+  await requireAdmin();
+  const tiles = await dashboardTiles();
   return (
     <>
       <PageHeader
         title="Dashboard"
         description="Courses, payments, finance and alerts at a glance."
         actions={
-          <Button disabled title="Phase 2">
-            <Plus /> Add course
+          <Button asChild>
+            <Link href="/admin/courses/new">
+              <Plus /> Add course
+            </Link>
           </Button>
         }
       />
@@ -31,10 +39,26 @@ export default function AdminDashboard() {
         <h2 id="courses-h" className="sr-only">
           Courses
         </h2>
-        <Empty
-          icon={LayoutGrid}
-          text="Course tiles appear here once courses are added (Phase 2)."
-        />
+        {tiles.length === 0 ? (
+          <Empty icon={LayoutGrid} text="No courses yet. Add the first course to start." />
+        ) : (
+          <div className="grid gap-4 tab:grid-cols-2 xl:grid-cols-4">
+            {tiles.map((t) => (
+              <CourseTile
+                key={t.id}
+                href={`/admin/courses/${t.id}`}
+                name={t.name}
+                code={t.code}
+                tone={t.tone}
+                grouping={t.grouping}
+                groupCount={t.groupCount}
+                studentCount={t.studentCount}
+                overdueCount={t.overdueCount}
+                runningGroup={t.runningGroups.join(", ") || undefined}
+              />
+            ))}
+          </div>
+        )}
       </section>
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <Card>

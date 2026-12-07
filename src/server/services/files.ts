@@ -35,11 +35,30 @@ export const presignInputSchema = z.object({
 
 export class UploadRejected extends Error {}
 
+const uuid = z.uuid();
+
+/** For owner types with owner "required": does the owning record exist? */
+const OWNER_EXISTS: Record<string, (id: string) => Promise<boolean>> = {
+  syllabus_material: async (id) =>
+    uuid.safeParse(id).success &&
+    !!(await prisma.syllabusItem.findFirst({
+      where: { id, archivedAt: null, course: { archivedAt: null } },
+      select: { id: true },
+    })),
+};
+
 export async function startUpload(ctx: RequestContext, input: z.infer<typeof presignInputSchema>) {
   const data = presignInputSchema.parse(input);
   const rule = ownerRule(data.ownerType);
   if (!rule || !canUpload(ctx.user.role, data.ownerType))
     throw new UploadRejected("You cannot upload files here");
+  if (rule.owner === "required") {
+    const exists = OWNER_EXISTS[data.ownerType];
+    if (!data.ownerId || !exists || !(await exists(data.ownerId)))
+      throw new UploadRejected("The record for this upload was not found");
+  } else if (data.ownerId) {
+    throw new UploadRejected("This upload does not take an owner");
+  }
 
   const existing = await prisma.file.count({
     where: {

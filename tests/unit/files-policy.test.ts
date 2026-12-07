@@ -25,3 +25,12 @@ describe("file access policy (NFR-1.3, NFR-1.5)", () => {
     expect(key).not.toContain("/../");
   });
 });
+
+describe("syllabus materials (FR-5.2)", () => {
+  it("are admin-only and need an owner record", () => {
+    const rule = ownerRule("syllabus_material");
+    expect(rule).toMatchObject({ maxFiles: 10, owner: "required", kind: "material" });
+    expect(canUpload("student", "syllabus_material")).toBe(false);
+    expect(canRead("student", "syllabus_material")).toBe(false);
+  });
+});

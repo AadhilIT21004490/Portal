@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { hash } from "@node-rs/argon2";
 import { config } from "dotenv";
 import { Pool } from "pg";
-import { totpAt } from "../../src/server/auth/totp";
+import type { Page } from "@playwright/test";
+import { encryptSecret } from "../../src/server/auth/crypto";
+import { generateTotpSecret, totpAt } from "../../src/server/auth/totp";
 
 // Plain pg, not the generated Prisma client: Playwright loads tests as CommonJS,
 // and the Prisma 7 client is ES-module only.
@@ -51,4 +53,52 @@ export async function archiveUser(id: string) {
 /** Repeated local runs share one IP; clear sign-in counters so earlier runs do not throttle this one. */
 export async function resetSignInRateLimits() {
   await pool.query(`DELETE FROM rate_limits WHERE key LIKE 'login:%'`);
+}
+
+/** An admin who has already set up two-factor sign-in; returns the TOTP secret too. */
+export async function createTestAdminWith2fa() {
+  const admin = await createTestAdmin();
+  const secret = generateTotpSecret();
+  const key = process.env.AUTH_ENCRYPTION_KEY;
+  if (!key) throw new Error("AUTH_ENCRYPTION_KEY missing from .env.local");
+  await pool.query(
+    `UPDATE users SET totp_secret = $2, totp_enabled_at = now(), updated_at = now() WHERE id = $1`,
+    [admin.id, encryptSecret(secret, key)],
+  );
+  return { ...admin, secret };
+}
+
+/** Password, then the 6-digit code; ends on the admin dashboard. */
+export async function signInWith2fa(
+  page: Page,
+  admin: { email: string; password: string; secret: string },
+) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(admin.email);
+  await page.getByLabel("Password").fill(admin.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Authentication code").fill(nextCode(admin.secret));
+  await page.getByRole("button", { name: "Verify and sign in" }).click();
+  await page.waitForURL(/\/admin$/);
+}
+
+/** Archive (never delete) a course made by a test, with its batches and syllabus. */
+export async function archiveCourseByCode(code: string) {
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id FROM courses WHERE code = $1 AND archived_at IS NULL`,
+    [code],
+  );
+  for (const { id } of rows) {
+    await pool.query(
+      `UPDATE batches SET archived_at = now(), updated_at = now() WHERE course_id = $1 AND archived_at IS NULL`,
+      [id],
+    );
+    await pool.query(
+      `UPDATE syllabus_items SET archived_at = now(), updated_at = now() WHERE course_id = $1 AND archived_at IS NULL`,
+      [id],
+    );
+    await pool.query(`UPDATE courses SET archived_at = now(), updated_at = now() WHERE id = $1`, [
+      id,
+    ]);
+  }
 }

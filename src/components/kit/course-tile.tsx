@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Layers, Users } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { COURSE_TONES, type CourseTone } from "./tones";
 
@@ -46,26 +46,19 @@ export function CourseTile({
           aria-hidden
         />
       </div>
-      <dl className="mt-auto grid grid-cols-3 gap-2 pt-5 text-sm">
-        <div>
-          <dt className={cn("flex items-center gap-1 text-xs", t.sub)}>
-            <Layers className="size-3.5 shrink-0" aria-hidden />{" "}
-            {groupWord === "batch" ? "Batches" : "Sessions"}
-          </dt>
-          <dd className="font-semibold tabular-nums">{groupCount}</dd>
-        </div>
-        <div>
-          <dt className={cn("flex items-center gap-1 text-xs", t.sub)}>
-            <Users className="size-3.5 shrink-0" aria-hidden /> Students
-          </dt>
-          <dd className="font-semibold tabular-nums">{studentCount}</dd>
-        </div>
-        <div>
-          <dt className={cn("flex items-center gap-1 text-xs", t.sub)}>
-            <AlertTriangle className="size-3.5 shrink-0" aria-hidden /> Overdue
-          </dt>
-          <dd className="font-semibold tabular-nums">{overdueCount}</dd>
-        </div>
+      <dl className="mt-auto grid grid-cols-3 gap-2 pt-5">
+        {(
+          [
+            [groupWord === "batch" ? "Batches" : "Sessions", groupCount],
+            ["Students", studentCount],
+            ["Overdue", overdueCount],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label} className="flex min-w-0 flex-col-reverse">
+            <dt className={cn("truncate text-xs", t.sub)}>{label}</dt>
+            <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+          </div>
+        ))}
       </dl>
       <p className={cn("mt-3 text-xs", t.sub)}>
         {runningGroup ? `Running: ${runningGroup}` : `No ${groupWord} running`}

@@ -189,3 +189,104 @@ model RateLimit {
 
   @@map("rate_limits")
 }
+
+// ---------------------------------------------------------------------------
+// Phase 2: courses, syllabus, batches and sessions
+// ---------------------------------------------------------------------------
+
+enum CourseGrouping {
+  batch
+  session
+
+  @@map("course_grouping")
+}
+
+enum CourseType {
+  standard
+  mock_interview
+
+  @@map("course_type")
+}
+
+enum BatchStatus {
+  upcoming
+  running
+  completed
+
+  @@map("batch_status")
+}
+
+/// A course on the dashboard (FR-2.5). ACL adds courses without code changes (A1.2).
+model Course {
+  id             String         @id @default(uuid()) @db.Uuid
+  name           String
+  /// Short upper-case code, unique among live courses (partial index in SQL).
+  code           String
+  description    String?
+  currency       String         @db.VarChar(3)
+  defaultFee     Decimal        @map("default_fee") @db.Decimal(14, 2)
+  /// Default instalment plan: 1 = full, 2 = advance + final, 3 = three payments (FR-7.1).
+  defaultPlan    Int            @default(1) @map("default_plan")
+  plansAllowed   Int[]          @default([1]) @map("plans_allowed")
+  grouping       CourseGrouping
+  type           CourseType     @default(standard)
+  /// Key of COURSE_TONES (src/components/kit/tones.ts).
+  colour         String
+  hasAssessments Boolean        @default(false) @map("has_assessments")
+  /// Six module names when hasAssessments (FR-11.1); empty otherwise.
+  moduleNames    String[]       @default([]) @map("module_names")
+  /// Mock Interview package prices as decimal strings: {"1":"300.00","2":"550.00","3":"750.00"}.
+  mockPrices     Json?          @map("mock_prices")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt     DateTime?      @map("archived_at") @db.Timestamptz(3)
+
+  syllabus SyllabusItem[]
+  batches  Batch[]
+
+  @@map("courses")
+}
+
+/// Per-course syllabus: class number and topic, with pre-uploaded materials (FR-3.4, FR-5.2).
+model SyllabusItem {
+  id         String    @id @default(uuid()) @db.Uuid
+  courseId   String    @map("course_id") @db.Uuid
+  number     Int
+  topic      String
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@index([courseId])
+  @@map("syllabus_items")
+}
+
+/// One intake: a batch of a class course or a session of the Mock Interview Program (FR-3.3).
+model Batch {
+  id               String      @id @default(uuid()) @db.Uuid
+  courseId         String      @map("course_id") @db.Uuid
+  code             String
+  startDate        DateTime?   @map("start_date") @db.Date
+  endDate          DateTime?   @map("end_date") @db.Date
+  totalClasses     Int?        @map("total_classes")
+  status           BatchStatus @default(upcoming)
+  /// Weekday codes: Mon Tue Wed Thu Fri Sat Sun.
+  classDays        String[]    @default([]) @map("class_days")
+  /// "HH:MM", Asia/Colombo wall-clock time.
+  classStartTime   String?     @map("class_start_time") @db.VarChar(5)
+  classEndTime     String?     @map("class_end_time") @db.VarChar(5)
+  /// Course fee for this batch (FR-3.3); new enrolments copy it. Null for sessions (package prices).
+  fee              Decimal?    @db.Decimal(14, 2)
+  defaultPlan      Int?        @map("default_plan")
+  whatsappGroupUrl String?     @map("whatsapp_group_url")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt       DateTime?   @map("archived_at") @db.Timestamptz(3)
+
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@index([courseId])
+  @@map("batches")
+}

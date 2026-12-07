@@ -15,7 +15,15 @@ import { changedFields, toAuditJson } from "@/server/audit/redact";
  */
 
 /** Models whose writes are audited. Later phases add Student, Enrolment, Payment, Refund, Expense. */
-export const AUDITED_MODELS = new Set<string>(["User", "Setting", "ExchangeRate", "File"]);
+export const AUDITED_MODELS = new Set<string>([
+  "User",
+  "Setting",
+  "ExchangeRate",
+  "File",
+  "Course",
+  "SyllabusItem",
+  "Batch",
+]);
 
 /** Rows that may be removed outright: they hold no business data. */
 const DELETABLE_MODELS = new Set<string>(["RateLimit"]);
@@ -160,3 +168,8 @@ export function dbAs(actor: AuditActor) {
 }
 
 export type Db = ReturnType<typeof dbAs>;
+
+/** True for a unique-index violation (e.g. a duplicate course code that slipped past the check). */
+export function isUniqueViolation(e: unknown): boolean {
+  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+}

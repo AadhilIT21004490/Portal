@@ -6,7 +6,8 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 
 - Phase 0 (Foundation): done, except staging deploy (needs ACL's GitHub, Vercel, Sentry accounts).
 - Phase 1 (Auth, roles, schema core): done. Migrated on the dev Supabase project; e2e exit check passes.
-- Next: Phase 2 (Courses, batches, dashboard tiles).
+- Phase 2 (Courses, batches, dashboard tiles): done; e2e exit check passes. Launch-course details to confirm are listed in `prisma/seed-data/launch-courses.ts`.
+- Next: Phase 3 (Registrations and students).
 
 ## Rules for every task
 
@@ -31,6 +32,17 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Prisma 7: generated client in `src/generated/prisma` (git-ignored, built on install). Migrations need `DIRECT_URL`. Constraints Prisma cannot express go at the end of the migration SQL by hand.
 - Supabase exposes `public` tables through its Data API. Every migration that creates a table ends with `ALTER TABLE "<name>" ENABLE ROW LEVEL SECURITY;` (no policies; the app connects as owner and bypasses RLS). `npm run db:check-rls` fails if any table was missed.
 - E2E helpers (`tests/e2e/helpers.ts`) use plain `pg`, not Prisma: Playwright loads tests as CommonJS and the Prisma 7 client is ES-module only.
+
+## Courses and batches (Phase 2)
+
+- Batches and Mock Interview sessions share the `batches` table; `course.grouping` says which. Use `groupWord()` from `src/lib/courses.ts` for labels.
+- Workspace sections are listed once in `workspaceSections()` (`src/lib/courses.ts`). Unbuilt sections render through `[batchId]/[section]/page.tsx` as placeholders; a phase that builds one adds a static folder (e.g. `[batchId]/students/`), which wins over `[section]`.
+- Route params load through `loadCourse()` / `loadBatch()` in `src/app/(admin)/admin/courses/load.ts` (UUID check, archived = 404).
+- Form validation lives in `src/server/validation/` (pure, unit tested); constants the browser needs live in `src/lib/` so Zod stays out of client bundles.
+- Never export a function or constant from a `"use client"` file for a server component to call: it becomes a client reference and throws at render. Shared values go in a plain module (see `courses/form-values.ts`).
+- Long forms submit through `onSubmit` (as `FormDialog` and `CourseForm` do), not `<form action>`: React 19 resets the form after an action, losing input on a validation error.
+- DATE columns (batch dates, later due dates) arrive as UTC midnight: show them with `formatDay()`, read inputs with `parseDateInput()`. Class times are "HH:MM" Sri Lanka wall-clock strings.
+- Upload owners that belong to a record use `owner: "required"` in `FILE_OWNER_RULES` plus an `OWNER_EXISTS` check in `src/server/services/files.ts`.
 
 ## Conventions
 

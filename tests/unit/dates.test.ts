@@ -28,3 +28,17 @@ describe("dates (NFR-4.4, NFR-5.4)", () => {
     expect(() => formatDate("not a date")).toThrow(RangeError);
   });
 });
+
+describe("date-only helpers", () => {
+  it("round-trips form dates without shifting the day", async () => {
+    const { formatDay, parseDateInput, toDateInputValue, formatClockTime } =
+      await import("@/lib/dates");
+    const d = parseDateInput("2026-12-31")!;
+    expect(toDateInputValue(d)).toBe("2026-12-31");
+    expect(formatDay(d)).toBe("31 Dec 2026");
+    expect(parseDateInput("2026-02-29")).toBeNull();
+    expect(parseDateInput("31/12/2026")).toBeNull();
+    expect(formatClockTime("00:05")).toBe("12:05 AM");
+    expect(formatClockTime("18:30")).toBe("6:30 PM");
+  });
+});

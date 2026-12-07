@@ -62,3 +62,32 @@ export function formatMonth(value: DateInput, timeZone: string = ACL_TIME_ZONE):
   const p = partsIn(value, timeZone);
   return `${MONTHS[p.month - 1]} ${p.year}`;
 }
+
+/**
+ * Calendar dates with no time (batch start and end, due dates) are stored as
+ * DATE and arrive as UTC midnight, so they are formatted in UTC: the day never
+ * shifts with the viewer's zone.
+ */
+export function formatDay(value: DateInput): string {
+  return formatDate(value, "UTC");
+}
+
+/** DATE value -> "2026-12-08" for <input type="date">. */
+export function toDateInputValue(value: DateInput | null | undefined): string {
+  return value ? toDate(value).toISOString().slice(0, 10) : "";
+}
+
+/** "2026-12-08" from a form -> Date at UTC midnight, or null if blank or invalid. */
+export function parseDateInput(text: string | null | undefined): Date | null {
+  if (!text || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const d = new Date(`${text}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== text ? null : d;
+}
+
+/** Wall-clock "18:30" -> "6:30 PM". */
+export function formatClockTime(hhmm: string): string {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
+  if (!m) return hhmm;
+  const h = Number(m[1]);
+  return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+}
