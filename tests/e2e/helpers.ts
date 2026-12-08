@@ -584,3 +584,20 @@ export async function tryChangeExpenseRate(id: string, rate: string) {
     return (e as Error).message;
   }
 }
+
+/** Whether a course, its batches and their enrolments are archived (course delete). */
+export async function courseArchiveState(courseId: string) {
+  const { rows } = await pool.query<{ course: boolean; batches: string; enrolments: string }>(
+    `SELECT (SELECT archived_at IS NOT NULL FROM courses WHERE id = $1) AS course,
+            (SELECT count(*) FROM batches WHERE course_id = $1 AND archived_at IS NULL) AS batches,
+            (SELECT count(*) FROM enrolments en JOIN batches b ON b.id = en.batch_id
+              WHERE b.course_id = $1 AND en.archived_at IS NULL) AS enrolments`,
+    [courseId],
+  );
+  const r = rows[0]!;
+  return {
+    courseArchived: r.course,
+    liveBatches: Number(r.batches),
+    liveEnrolments: Number(r.enrolments),
+  };
+}

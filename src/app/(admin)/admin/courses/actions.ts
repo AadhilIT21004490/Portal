@@ -12,7 +12,7 @@ import {
   updateBatch,
 } from "@/server/services/batches";
 import {
-  archiveCourse,
+  deleteCourse,
   CourseError,
   createCourse,
   getCourse,
@@ -85,13 +85,18 @@ export async function updateCourseAction(courseId: string, form: FormData): Prom
   return { ...ok("Course saved"), id: courseId };
 }
 
-export async function archiveCourseAction(courseId: string): Promise<ActionResult> {
+export async function deleteCourseAction(
+  courseId: string,
+  confirmCode: string,
+): Promise<ActionResult> {
   const ctx = await requireAdmin();
   if (!uuid.safeParse(courseId).success) return fail("Course not found");
-  const r = await run(() => archiveCourse(ctx, courseId));
+  if (typeof confirmCode !== "string" || confirmCode.length > 50)
+    return fail("Type the course code to confirm");
+  const r = await run(() => deleteCourse(ctx, courseId, confirmCode));
   if ("error" in r) return fail(r.error);
-  revalidatePath("/admin");
-  return ok("Course archived");
+  revalidatePath("/admin", "layout");
+  return ok("Course deleted");
 }
 
 // ---------------------------------------------------------------------------

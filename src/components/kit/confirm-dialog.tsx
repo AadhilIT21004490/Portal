@@ -23,6 +23,8 @@ export function ConfirmDialog({
   description,
   confirmLabel = "Confirm",
   tone = "primary",
+  confirmDisabled = false,
+  children,
   onConfirm,
 }: {
   trigger?: React.ReactNode;
@@ -32,6 +34,10 @@ export function ConfirmDialog({
   description?: string;
   confirmLabel?: string;
   tone?: "primary" | "danger";
+  /** Keeps the confirm button off, e.g. until a typed confirmation matches. */
+  confirmDisabled?: boolean;
+  /** Extra content between the description and the buttons. */
+  children?: React.ReactNode;
   onConfirm: () => Promise<void> | void;
 }) {
   const [ownOpen, setOwnOpen] = React.useState(false);
@@ -51,6 +57,7 @@ export function ConfirmDialog({
       <DialogContent className="max-w-md">
         <DialogTitle>{title}</DialogTitle>
         {description && <DialogDescription className="mt-2">{description}</DialogDescription>}
+        {children}
         {error && (
           <p className="mt-4 rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger" role="alert">
             {error}
@@ -62,7 +69,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             variant={tone}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             onClick={async () => {
               setPending(true);
               setError(null);

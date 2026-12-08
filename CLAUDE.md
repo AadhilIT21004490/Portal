@@ -48,6 +48,7 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Never export a function or constant from a `"use client"` file for a server component to call: it becomes a client reference and throws at render. Shared values go in a plain module (see `courses/form-values.ts`).
 - Long forms submit through `onSubmit` (as `FormDialog` and `CourseForm` do), not `<form action>`: React 19 resets the form after an action, losing input on a validation error.
 - DATE columns (batch dates, later due dates) arrive as UTC midnight: show them with `formatDay()`, read inputs with `parseDateInput()`. Class times are "HH:MM" Sri Lanka wall-clock strings.
+- "Delete course" (course page and Course settings) is `deleteCourse()` in `src/server/services/courses.ts`: the admin types the course code, then the course, its batches, their enrolments and pending applications are archived in one transaction, with a `course_delete` audit entry. Readers already skip archived courses, batches and enrolments, so its payments leave Finance and its students lose it in the portal.
 - Upload owners that belong to a record use `owner: "required"` in `FILE_OWNER_RULES` plus an `OWNER_EXISTS` check in `src/server/services/files.ts`.
 
 ## Registrations and students (Phase 3)

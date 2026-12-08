@@ -7,11 +7,12 @@ import { formatClockTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { requireAdmin } from "@/server/auth/guards";
 import { listBatches } from "@/server/services/batches";
-import { courseSummary } from "@/server/services/courses";
+import { courseDeleteImpact, courseSummary } from "@/server/services/courses";
 import { studentCountsByBatch } from "@/server/services/students";
 import { syllabusCount } from "@/server/services/syllabus";
 import { createBatchAction } from "../actions";
 import { BatchDialog } from "../batch-dialog";
+import { DeleteCourseButton } from "../delete-course";
 import { newBatchValues, type BatchCourseInfo } from "../form-values";
 import { loadCourse } from "../load";
 
@@ -25,10 +26,11 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
   await requireAdmin();
   const { courseId } = await params;
   const course = await loadCourse(courseId);
-  const [summary, batches, syllabusItems] = await Promise.all([
+  const [summary, batches, syllabusItems, impact] = await Promise.all([
     courseSummary(course),
     listBatches(course.id),
     syllabusCount(course.id),
+    courseDeleteImpact(course.id),
   ]);
   const counts = await studentCountsByBatch(batches.map((b) => b.id));
   const isBatch = course.grouping === "batch";
@@ -71,6 +73,15 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
                 <Settings /> Course settings
               </Link>
             </Button>
+            <DeleteCourseButton
+              courseId={course.id}
+              name={course.name}
+              code={course.code}
+              groupWord={course.grouping}
+              impact={impact}
+              size="sm"
+              className="bg-white/90 text-danger hover:bg-white"
+            />
           </>
         }
       />

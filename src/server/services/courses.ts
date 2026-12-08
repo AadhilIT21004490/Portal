@@ -2,7 +2,7 @@ import "server-only";
 import type { CourseTone } from "@/components/kit/tones";
 import { Prisma } from "@/generated/prisma/client";
 import type { RequestContext } from "@/server/auth/guards";
-import { isUniqueViolation, prisma } from "@/server/db";
+import { isUniqueViolation, prisma, TX_OPTIONS, writeAudit } from "@/server/db";
 import { batchMoney, overdueStudentsByCourse, sumBatchMoney } from "@/server/services/payments";
 import { studentCountsByBatch } from "@/server/services/students";
 import type { CourseInput } from "@/server/validation/courses";
@@ -140,14 +140,58 @@ export async function updateCourse(ctx: RequestContext, id: string, input: Cours
   }
 }
 
-/** Archive a course with no live batches (NFR-5.3). Its code becomes free again. */
-export async function archiveCourse(ctx: RequestContext, id: string) {
+async function liveBatchIds(courseId: string) {
+  const rows = await prisma.batch.findMany({ where: { courseId, ...live }, select: { id: true } });
+  return rows.map((b) => b.id);
+}
+
+/** What deleting a course takes with it, shown in the confirm dialog. */
+export async function courseDeleteImpact(courseId: string) {
+  const batchIds = await liveBatchIds(courseId);
+  const inBatches = { batchId: { in: batchIds }, ...live };
+  const [students, payments, applications] = await Promise.all([
+    prisma.enrolment.count({ where: inBatches }),
+    prisma.payment.count({ where: { ...live, status: "confirmed", enrolment: inBatches } }),
+    prisma.registration.count({ where: { ...inBatches, status: "new" } }),
+  ]);
+  return { batches: batchIds.length, students, payments, applications };
+}
+export type CourseDeleteImpact = Awaited<ReturnType<typeof courseDeleteImpact>>;
+
+/**
+ * Delete a course (NFR-5.3: archive, never remove). Archives the course, its batches or
+ * sessions, their enrolments and pending applications in one transaction. Classes,
+ * assessments and mocks hang off the batches and enrolments, so every view drops them;
+ * the enrolments' payments leave Finance and All payments. The admin must type the code.
+ */
+export async function deleteCourse(ctx: RequestContext, id: string, confirmCode: string) {
   const course = await getCourse(id);
   if (!course) throw new CourseError("Course not found");
-  const batches = await prisma.batch.count({ where: { courseId: id, ...live } });
-  if (batches > 0)
-    throw new CourseError(
-      `Archive its ${batches} ${course.grouping === "batch" ? "batch(es)" : "session(s)"} first`,
-    );
-  await ctx.db.course.update({ where: { id }, data: { archivedAt: new Date() } });
+  if (confirmCode.trim().toUpperCase() !== course.code.toUpperCase())
+    throw new CourseError(`Type the course code ${course.code} to confirm`);
+  const impact = await courseDeleteImpact(id);
+  const now = new Date();
+  await ctx.db.$transaction(async (tx) => {
+    const batchIds = (
+      await tx.batch.findMany({ where: { courseId: id, ...live }, select: { id: true } })
+    ).map((b) => b.id);
+    const inBatches = { batchId: { in: batchIds }, ...live };
+    await tx.registration.updateMany({
+      where: { ...inBatches, status: "new" },
+      data: { archivedAt: now },
+    });
+    await tx.enrolment.updateMany({ where: inBatches, data: { archivedAt: now } });
+    await tx.batch.updateMany({ where: { id: { in: batchIds } }, data: { archivedAt: now } });
+    await tx.course.update({ where: { id }, data: { archivedAt: now } });
+  }, TX_OPTIONS);
+  await writeAudit(
+    { userId: ctx.user.id, ip: ctx.ip },
+    {
+      action: "course_delete",
+      entity: "Course",
+      entityId: id,
+      before: { code: course.code, ...impact },
+    },
+  );
+  return impact;
 }
