@@ -50,7 +50,7 @@ function readFilters(sp: Search, years: number[]): PaymentFilters & { year: numb
   };
 }
 
-const select = "h-10 rounded-lg border border-line bg-white px-3 text-sm";
+const select = "h-10 max-w-64 rounded-lg border border-line bg-white px-3 text-sm";
 
 /** All payments across courses (FR-7.6, FR-7.7): filters, LKR totals, month × course, a card per course. */
 export default async function AllPaymentsPage({ searchParams }: { searchParams: Promise<Search> }) {

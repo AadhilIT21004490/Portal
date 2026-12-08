@@ -99,6 +99,7 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
       key: "name",
       header: "Name",
       primary: true,
+      wrap: true,
       cell: (r) => (
         <span className="inline-flex items-center gap-2">
           <Link
@@ -127,7 +128,11 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
       key: "email",
       header: "Email",
       cell: (r) => (
-        <a href={`mailto:${r.email}`} className="break-all hover:underline">
+        <a
+          href={`mailto:${r.email}`}
+          title={r.email}
+          className="block max-w-[14rem] truncate hover:underline"
+        >
           {r.email}
         </a>
       ),

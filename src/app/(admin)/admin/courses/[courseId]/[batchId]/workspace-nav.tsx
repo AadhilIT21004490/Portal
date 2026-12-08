@@ -31,14 +31,14 @@ const ICONS: Record<string, LucideIcon> = {
 };
 
 /**
- * Workspace sidebar: a column from 1280 px (beside the admin sidebar), scrolling
- * chips below that (NFR-4.1).
+ * Workspace sections as a tab bar under the batch header; it scrolls sideways
+ * when the sections do not fit (NFR-4.1). The admin sidebar is the left column.
  */
 export function WorkspaceNav({ base, sections }: { base: string; sections: WorkspaceSection[] }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Workspace" className="min-w-0 xl:w-52">
-      <ul className="-mx-4 no-scrollbar flex gap-2 overflow-x-auto px-4 pb-1 xl:mx-0 xl:flex-col xl:gap-0.5 xl:overflow-visible xl:px-0">
+    <nav aria-label="Workspace" className="min-w-0 border-b border-line">
+      <ul className="-mx-4 no-scrollbar flex gap-1 overflow-x-auto px-4 tab:mx-0 tab:px-0">
         {sections.map((s, i) => {
           const href = `${base}/${s.slug}`;
           // The bare workspace URL shows the first section.
@@ -51,13 +51,16 @@ export function WorkspaceNav({ base, sections }: { base: string; sections: Works
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-9 items-center gap-2.5 rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors xl:h-10 xl:rounded-xl xl:border-0",
+                  "-mb-px flex h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors",
                   active
-                    ? "border-primary-100 bg-primary-50 text-primary"
-                    : "border-line bg-white text-muted hover:text-ink xl:bg-transparent xl:hover:bg-white",
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted hover:border-primary-200 hover:text-ink",
                 )}
               >
-                <Icon className="size-4 shrink-0 text-primary-400" aria-hidden />
+                <Icon
+                  className={cn("size-4 shrink-0", active ? "text-primary" : "text-primary-400")}
+                  aria-hidden
+                />
                 {s.label}
               </Link>
             </li>

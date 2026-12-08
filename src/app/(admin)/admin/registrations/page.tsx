@@ -66,7 +66,12 @@ export default async function RegistrationsPage({
               </Link>
             ),
           },
-          { key: "course", header: "Course", cell: (r) => `${r.course.name} · ${r.batch.code}` },
+          {
+            key: "course",
+            header: "Course",
+            wrap: true,
+            cell: (r) => `${r.course.name} · ${r.batch.code}`,
+          },
           { key: "email", header: "Email", cell: (r) => r.email },
           { key: "received", header: "Received", cell: (r) => formatDateTime(r.createdAt) },
           {

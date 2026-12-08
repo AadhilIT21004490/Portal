@@ -10,6 +10,8 @@ export interface StackColumn<T> {
   hideOnCard?: boolean;
   /** Use this column as the card title on phones. */
   primary?: boolean;
+  /** Long text (descriptions, reasons, course names): keep the column at least 12rem wide. */
+  wrap?: boolean;
 }
 
 /**
@@ -66,7 +68,14 @@ export function StackTable<T>({
             {rows.map((row) => (
               <tr key={rowKey(row)} className="hover:bg-page/60">
                 {columns.map((c) => (
-                  <td key={c.key} className={cn("px-4 py-3 align-middle", align(c))}>
+                  <td
+                    key={c.key}
+                    className={cn(
+                      "px-4 py-3 align-middle",
+                      c.align === "right" ? "whitespace-nowrap" : c.wrap && "min-w-48",
+                      align(c),
+                    )}
+                  >
                     {c.cell(row)}
                   </td>
                 ))}

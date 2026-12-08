@@ -35,7 +35,7 @@ export default async function RefundsPage({
             <select
               name="year"
               defaultValue={year ? String(year) : "all"}
-              className="h-10 rounded-lg border border-line bg-white px-3 text-sm"
+              className="h-10 max-w-64 rounded-lg border border-line bg-white px-3 text-sm"
             >
               <option value="all">All years</option>
               {years.map((y) => (
@@ -81,7 +81,9 @@ export default async function RefundsPage({
             header: "Contact",
             cell: (r) => (
               <span className="inline-flex flex-col items-end gap-0.5 tab:items-start">
-                <span className="break-all">{r.enrolment.student.email}</span>
+                <span title={r.enrolment.student.email} className="block max-w-[16rem] truncate">
+                  {r.enrolment.student.email}
+                </span>
                 <WhatsAppLink phone={r.enrolment.student.whatsapp} />
               </span>
             ),
@@ -89,6 +91,7 @@ export default async function RefundsPage({
           {
             key: "course",
             header: "Course",
+            wrap: true,
             cell: (r) => `${r.enrolment.batch.course.name} · ${r.enrolment.batch.code}`,
           },
           { key: "date", header: "Refunded on", cell: (r) => formatDay(r.refundedOn) },
@@ -99,7 +102,7 @@ export default async function RefundsPage({
             cell: (r) => formatMoney(r.amount, r.currency),
           },
           { key: "lkr", header: "LKR", align: "right", cell: (r) => formatAmount(r.amountLkr) },
-          { key: "reason", header: "Reason", cell: (r) => r.reason },
+          { key: "reason", header: "Reason", wrap: true, cell: (r) => r.reason },
           { key: "by", header: "Recorded by", hideOnCard: true, cell: (r) => r.recordedBy.name },
         ]}
       />

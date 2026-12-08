@@ -13,7 +13,7 @@ import { AddExpenseButton, ExpenseActions } from "./expenses-client";
 export const metadata = { title: "Expenses" };
 
 const UUID = /^[0-9a-f-]{36}$/i;
-const select = "h-10 rounded-lg border border-line bg-white px-3 text-sm";
+const select = "h-10 max-w-64 rounded-lg border border-line bg-white px-3 text-sm";
 
 type Search = { year?: string; month?: string; category?: string; course?: string; page?: string };
 
@@ -110,6 +110,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           {
             key: "description",
             header: "Description",
+            wrap: true,
             primary: true,
             cell: (r) => (
               <span className="inline-flex flex-col">
@@ -123,6 +124,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           {
             key: "course",
             header: "Course",
+            wrap: true,
             cell: (r) =>
               r.course ? (
                 <Link

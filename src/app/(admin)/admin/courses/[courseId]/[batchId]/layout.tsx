@@ -10,8 +10,8 @@ import { loadBatch } from "../../load";
 import { WorkspaceNav } from "./workspace-nav";
 
 /**
- * Batch or session workspace (spec A2 intro, B2): header, section sidebar and
- * the course's other batches below it.
+ * Batch or session workspace (spec A2 intro, B2): header with the course's other
+ * batches, then the section tabs.
  */
 export default async function WorkspaceLayout({
   params,
@@ -45,46 +45,38 @@ export default async function WorkspaceLayout({
           <h1 className="text-2xl font-semibold text-primary">{batch.code}</h1>
           <StatusTag>{BATCH_STATUS_LABELS[batch.status]}</StatusTag>
         </div>
-        {dates && (
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
-            <CalendarDays className="size-4 text-primary-400" aria-hidden /> {dates}
-          </p>
-        )}
+        <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
+          {dates && (
+            <p className="flex items-center gap-1.5">
+              <CalendarDays className="size-4 text-primary-400" aria-hidden /> {dates}
+            </p>
+          )}
+          {others.length > 0 && (
+            <nav
+              aria-label={`Other ${groupWord(course.grouping, true)}`}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <span>Other {groupWord(course.grouping, true)}:</span>
+              {others.map((b) => (
+                <Link
+                  key={b.id}
+                  href={`/admin/courses/${course.id}/${b.id}/${sections[0]!.slug}`}
+                  className={cn(
+                    "rounded-full border bg-white px-2.5 py-0.5 text-xs font-medium hover:border-primary-200 hover:text-primary",
+                    b.status === "running" ? "border-accent-200 text-accent-700" : "border-line",
+                  )}
+                  title={BATCH_STATUS_LABELS[b.status]}
+                >
+                  {b.code}
+                </Link>
+              ))}
+            </nav>
+          )}
+        </div>
       </header>
 
-      <div className="flex min-w-0 flex-col gap-5 xl:flex-row xl:gap-8">
-        <aside className="grid min-w-0 content-start gap-6 xl:sticky xl:top-20 xl:self-start">
-          <WorkspaceNav base={base} sections={sections} />
-          {others.length > 0 && (
-            <div className="hidden xl:block">
-              <h2 className="mb-2 px-3 text-xs font-semibold tracking-wide text-muted uppercase">
-                Other {groupWord(course.grouping, true)}
-              </h2>
-              <ul className="grid gap-0.5">
-                {others.map((b) => (
-                  <li key={b.id}>
-                    <Link
-                      href={`/admin/courses/${course.id}/${b.id}/${sections[0]!.slug}`}
-                      className="flex items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-sm hover:bg-white"
-                    >
-                      <span className="truncate">{b.code}</span>
-                      <span
-                        className={cn(
-                          "text-xs",
-                          b.status === "running" ? "text-accent-700" : "text-muted",
-                        )}
-                      >
-                        {BATCH_STATUS_LABELS[b.status]}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </aside>
-        <section className="min-w-0 flex-1">{children}</section>
-      </div>
+      <WorkspaceNav base={base} sections={sections} />
+      <section className="min-w-0">{children}</section>
     </div>
   );
 }

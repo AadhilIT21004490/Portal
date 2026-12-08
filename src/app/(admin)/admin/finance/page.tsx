@@ -12,7 +12,7 @@ import { financeReport, financeYears } from "@/server/services/finance";
 
 export const metadata = { title: "Finance" };
 
-const select = "h-10 rounded-lg border border-line bg-white px-3 text-sm";
+const select = "h-10 max-w-64 rounded-lg border border-line bg-white px-3 text-sm";
 
 const money = (v: string) => (
   <span className={toCents(v) < 0n ? "text-danger" : undefined}>{formatAmount(v)}</span>
@@ -217,6 +217,7 @@ export default async function FinancePage({
               {
                 key: "course",
                 header: "Course",
+                wrap: true,
                 primary: true,
                 cell: (c) => (c.code ? `${c.name} (${c.code})` : c.name),
               },

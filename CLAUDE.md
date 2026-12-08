@@ -110,7 +110,9 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 ## Conventions
 
 - Theme tokens are in `src/app/globals.css`: `primary-*` (#0F3590), `accent-*` (#F5925A), `bg-page` (#F4F1EA). Fonts (from `next/font` in `src/app/layout.tsx`): Inter for text (`font-sans`), Plus Jakarta Sans for h1–h4 and key figures (`font-display`), JetBrains Mono for codes (`font-mono`). Course colours come from `COURSE_TONES` in `src/components/kit/tones.ts`.
-- Custom breakpoints: `tab:` = 600 px (tables become cards below it), `nav:` = 900 px (admin sidebar becomes chips below it).
+- Custom breakpoints: `tab:` = 600 px (tables become cards below it), `nav:` = 900 px (the sidebar becomes a slide-in drawer below it).
+- Signed-in pages (admin, portal, account) render inside `AppShell` (`src/components/layout/app-shell.tsx`): full-height left sidebar, slim header with the bell and account menu, content up to 100rem wide. Menu entries live in `nav-config.ts` (icons by key, so server layouts can pass them). The batch workspace sections are a tab bar under the batch header.
+- `StackTable` cells wrap at word breaks; right-aligned (money) cells stay on one line, and `wrap: true` gives long-text columns a 12rem minimum. Truncate emails in tables (`max-w-[14rem] truncate` with a `title`).
 - Shared components live in `src/components/kit` (spec B6 Phase 0 list) and `src/components/ui` (shadcn-style primitives). See them all at `/admin/ui-kit`.
 - File type and size rules are in `src/lib/files.ts`; the server must repeat them.
 

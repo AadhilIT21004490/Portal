@@ -57,6 +57,7 @@ export function PaymentsTable({
               {
                 key: "course",
                 header: "Course",
+                wrap: true,
                 cell: (p: Row) => `${p.enrolment.batch.course.code} · ${p.enrolment.batch.code}`,
               },
             ]

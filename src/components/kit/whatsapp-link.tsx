@@ -23,7 +23,7 @@ export function WhatsAppLink({
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
-        "inline-flex items-center gap-1.5 font-medium",
+        "inline-flex items-center gap-1.5 font-medium whitespace-nowrap",
         variant === "text" && "text-success hover:underline",
         variant === "button" &&
           "h-8 rounded-lg border border-success/30 bg-success-50 px-3 text-sm text-success hover:bg-success/10",

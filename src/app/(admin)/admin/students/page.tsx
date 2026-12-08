@@ -54,7 +54,7 @@ export default async function StudentsPage({
           id="course"
           name="course"
           defaultValue={courseId ?? ""}
-          className="h-10 rounded-lg border border-line bg-white px-3 text-sm"
+          className="h-10 max-w-64 rounded-lg border border-line bg-white px-3 text-sm"
         >
           <option value="">All courses</option>
           {courses.map((c) => (
@@ -96,7 +96,11 @@ export default async function StudentsPage({
           {
             key: "email",
             header: "Email",
-            cell: (r) => <span className="break-all">{r.email}</span>,
+            cell: (r) => (
+              <span title={r.email} className="block max-w-[16rem] truncate">
+                {r.email}
+              </span>
+            ),
           },
           { key: "whatsapp", header: "WhatsApp", cell: (r) => r.whatsapp },
           {

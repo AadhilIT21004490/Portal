@@ -2,16 +2,54 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { LucideIcon } from "lucide-react";
+import {
+  Banknote,
+  CalendarDays,
+  ClipboardCheck,
+  ClipboardList,
+  FileClock,
+  House,
+  LayoutDashboard,
+  Megaphone,
+  Mic,
+  Palette,
+  Receipt,
+  RotateCcw,
+  Settings,
+  ShieldCheck,
+  TrendingUp,
+  UserCog,
+  UserRound,
+  Users,
+  Wallet,
+  Bell,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/cn";
+import type { NavGroup, NavIconKey, NavItem } from "./nav-config";
 
-export interface NavItem {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-  /** Match only the exact path (for index routes like /admin). */
-  exact?: boolean;
-}
+const ICONS: Record<NavIconKey, LucideIcon> = {
+  dashboard: LayoutDashboard,
+  registrations: ClipboardList,
+  students: Users,
+  payments: Banknote,
+  refunds: RotateCcw,
+  finance: TrendingUp,
+  expenses: Receipt,
+  notices: Megaphone,
+  users: ShieldCheck,
+  settings: Settings,
+  audit: FileClock,
+  uikit: Palette,
+  home: House,
+  classes: CalendarDays,
+  mocks: Mic,
+  assessments: ClipboardCheck,
+  wallet: Wallet,
+  profile: UserRound,
+  account: UserCog,
+  notifications: Bell,
+};
 
 function isActive(pathname: string, item: NavItem) {
   return item.exact
@@ -20,39 +58,57 @@ function isActive(pathname: string, item: NavItem) {
 }
 
 /**
- * Sidebar at 900 px and wider; scrolling chips below 900 px (NFR-4.1).
+ * Vertical sidebar menu (NFR-4.1): in the fixed sidebar at 900 px and wider,
+ * and in the slide-in drawer below that.
  */
-export function SideNav({ items, label }: { items: NavItem[]; label: string }) {
+export function SideNav({
+  groups,
+  label,
+  onNavigate,
+}: {
+  groups: NavGroup[];
+  label: string;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   return (
-    <nav aria-label={label} className="nav:sticky nav:top-20 nav:w-56 nav:shrink-0 nav:self-start">
-      <ul className="-mx-4 no-scrollbar flex gap-2 overflow-x-auto px-4 pb-1 nav:mx-0 nav:flex-col nav:gap-0.5 nav:overflow-visible nav:px-0">
-        {items.map((item) => {
-          const active = isActive(pathname, item);
-          const Icon = item.icon;
-          return (
-            <li key={item.href} className="shrink-0">
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-2.5 text-sm font-medium whitespace-nowrap transition-colors",
-                  "h-9 rounded-full border px-3.5 nav:h-10 nav:rounded-xl nav:border-0",
-                  active
-                    ? "border-primary bg-primary text-white"
-                    : "border-line bg-white text-muted hover:text-ink nav:bg-transparent nav:hover:bg-white",
-                )}
-              >
-                <Icon
-                  className={cn("size-4 shrink-0", !active && "text-primary-400")}
-                  aria-hidden
-                />
-                {item.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+    <nav aria-label={label} className="grid gap-5">
+      {groups.map((g) => (
+        <div key={g.label}>
+          {groups.length > 1 && (
+            <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-muted/80 uppercase">
+              {g.label}
+            </p>
+          )}
+          <ul className="grid gap-0.5">
+            {g.items.map((item) => {
+              const active = isActive(pathname, item);
+              const Icon = ICONS[item.icon];
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-primary text-white shadow-sm shadow-primary/20"
+                        : "text-ink/75 hover:bg-primary-50 hover:text-primary",
+                    )}
+                  >
+                    <Icon
+                      className={cn("size-[18px] shrink-0", !active && "text-primary-400")}
+                      aria-hidden
+                    />
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }

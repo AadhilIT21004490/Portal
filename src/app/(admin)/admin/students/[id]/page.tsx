@@ -481,7 +481,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                         align: "right",
                         cell: (r) => formatMoney(r.appliedAmount, e.currency),
                       },
-                      { key: "reason", header: "Reason", cell: (r) => r.reason },
+                      { key: "reason", header: "Reason", wrap: true, cell: (r) => r.reason },
                       { key: "by", header: "Recorded by", cell: (r) => r.recordedBy.name },
                     ]}
                   />

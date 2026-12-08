@@ -71,7 +71,7 @@ export default async function AuditPage({
           <select
             name="entity"
             defaultValue={entity ?? ""}
-            className="h-10 rounded-lg border border-line bg-white px-3 text-sm"
+            className="h-10 max-w-64 rounded-lg border border-line bg-white px-3 text-sm"
           >
             <option value="">All</option>
             {ENTITIES.map((e) => (

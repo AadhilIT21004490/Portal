@@ -85,3 +85,21 @@
     display: none;
   }
 }
+
+/* Mobile menu drawer (src/components/layout/mobile-nav.tsx). */
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

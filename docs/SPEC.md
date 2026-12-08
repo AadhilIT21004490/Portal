@@ -80,7 +80,7 @@ Several people can hold the Admin role. Every admin has full rights.
 
 ## A2. Functional requirements: admin portal
 
-The admin portal opens on a dashboard of course tiles. Each course opens its batches or sessions. Each batch opens a workspace with a sidebar:
+The admin portal opens on a dashboard of course tiles. Each course opens its batches or sessions. Each batch opens a workspace with section tabs:
 
 - **Class courses:** Student details, Classes & slides, Assessments (Advanced QS'ing only), Payments, Notices, Batch settings, Student portal preview.
 - **Mock Interview Program:** Candidate details, Interview schedule, Interview reports, Payments, Notices, Session settings.
@@ -296,7 +296,7 @@ Targets assume up to about 1,000 students, a small number of admin users and 100
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| NFR-4.1 | Mobile first and responsive from 360 px phones to desktop; the student portal and registration forms must be fully usable on a phone. The admin sidebar becomes scrolling chips under 900 px; tables become stacked cards under 600 px. | Must |
+| NFR-4.1 | Mobile first and responsive from 360 px phones to desktop; the student portal and registration forms must be fully usable on a phone. Signed-in pages use a full-height left sidebar that becomes a slide-in drawer under 900 px; tables become stacked cards under 600 px. | Must |
 | NFR-4.2 | ACL branding through a Tailwind theme: ACL logo; Inter for text, Plus Jakarta Sans for headings and key figures, JetBrains Mono for codes; colours #0F3590 (primary), #F5925A (accent), #F4F1EA (page background). | Must |
 | NFR-4.3 | Accessibility to WCAG 2.1 AA: contrast, keyboard use, labels on every form field. | Should |
 | NFR-4.4 | English interface; dates shown as DD MMM YYYY; money shown with currency code and thousands separators. | Must |
