@@ -61,3 +61,11 @@ export async function markRead(userId: string, id: string) {
     data: { readAt: new Date() },
   });
 }
+
+/** Dismiss one notification from the bell: archived, never removed (NFR-5.3). */
+export async function dismissNotification(userId: string, id: string) {
+  await prisma.notification.updateMany({
+    where: { id, userId, archivedAt: null },
+    data: { archivedAt: new Date(), readAt: new Date() },
+  });
+}

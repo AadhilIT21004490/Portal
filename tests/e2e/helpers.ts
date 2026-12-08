@@ -601,3 +601,26 @@ export async function courseArchiveState(courseId: string) {
     liveEnrolments: Number(r.enrolments),
   };
 }
+
+/** An in-app notification for a user (bell tests). */
+export async function addTestNotification(
+  userId: string,
+  n: { type: string; title: string; body?: string; link?: string },
+) {
+  const id = randomUUID();
+  await pool.query(
+    `INSERT INTO notifications (id, user_id, type, title, body, link, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, now())`,
+    [id, userId, n.type, n.title, n.body ?? null, n.link ?? null],
+  );
+  return id;
+}
+
+/** Read and archived state of one notification. */
+export async function notificationState(id: string) {
+  const { rows } = await pool.query<{ read: boolean; archived: boolean }>(
+    `SELECT read_at IS NOT NULL AS read, archived_at IS NOT NULL AS archived FROM notifications WHERE id = $1`,
+    [id],
+  );
+  return rows[0];
+}

@@ -34,6 +34,7 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Sessions are Auth.js JWT cookies; `users.session_version` is checked on every request, so bump it to sign a user out everywhere.
 - Admins must have TOTP 2FA (NFR-1.4). Rescue commands: `npm run admin -- link|reset-2fa|unlock <email>`.
 - File uploads: add the owner type to `FILE_OWNER_RULES` in `src/server/files-policy.ts`, then use `<FileUploader ownerType=...>`.
+- The header bell (`src/components/layout/notification-bell.tsx`) opens a Radix popover with the latest 6 notifications, loaded on open through `src/app/actions/notifications.ts`. Opening one marks it read and follows its link; × archives it. Give each new notification type an icon and colour in `KINDS` there.
 - Email wording lives in `src/server/email/templates.ts` and is editable in Settings; send with `sendTemplate()`.
 - Prisma 7: generated client in `src/generated/prisma` (git-ignored, built on install). Migrations need `DIRECT_URL`. Constraints Prisma cannot express go at the end of the migration SQL by hand.
 - Supabase exposes `public` tables through its Data API. Every migration that creates a table ends with `ALTER TABLE "<name>" ENABLE ROW LEVEL SECURITY;` (no policies; the app connects as owner and bypasses RLS). `npm run db:check-rls` fails if any table was missed.
