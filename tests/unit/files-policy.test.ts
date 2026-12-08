@@ -62,3 +62,15 @@ describe("payment receipts (FR-7.2)", () => {
     expect(ownerRule("payment_receipt")?.owner).toBe("required");
   });
 });
+
+describe("class materials and notice attachments (FR-5.2, FR-9.1)", () => {
+  it("are uploaded by admins onto an existing class or notice", () => {
+    expect(canUpload("admin", "class_material")).toBe(true);
+    expect(canUpload("student", "class_material")).toBe(false);
+    expect(ownerRule("class_material")?.maxFiles).toBe(10);
+    expect(ownerRule("class_material")?.owner).toBe("required");
+    expect(canUpload("admin", "notice_attachment")).toBe(true);
+    expect(canUpload("student", "notice_attachment")).toBe(false);
+    expect(ownerRule("notice_attachment")?.owner).toBe("required");
+  });
+});

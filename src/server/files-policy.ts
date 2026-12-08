@@ -60,6 +60,22 @@ export const FILE_OWNER_RULES: Record<string, FileOwnerRule> = {
     read: "admin",
     owner: "required",
   },
+  /** Materials of one class of a batch, up to 10 (FR-5.2). Students of the batch read them from Phase 6. */
+  class_material: {
+    kind: "material",
+    maxFiles: 10,
+    upload: "admin",
+    read: "admin",
+    owner: "required",
+  },
+  /** Attachments on a notice (FR-9.1). Students it reaches read them from Phase 6. */
+  notice_attachment: {
+    kind: "material",
+    maxFiles: 3,
+    upload: "admin",
+    read: "admin",
+    owner: "required",
+  },
   /** Mock Interview case study reports (FR-12.3). */
   registration_case_study: {
     kind: "document",

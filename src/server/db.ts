@@ -29,6 +29,8 @@ export const AUDITED_MODELS = new Set<string>([
   "Instalment",
   "Payment",
   "Refund",
+  "ClassSession",
+  "Notice",
 ]);
 
 /** Rows that may be removed outright: they hold no business data. */

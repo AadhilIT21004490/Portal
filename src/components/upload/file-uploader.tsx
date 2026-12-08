@@ -68,6 +68,7 @@ export function FileUploader({
   completeUrl = "/api/uploads/complete",
   completeExtra,
   hideDone = false,
+  resolveOwnerId,
 }: {
   ownerType: string;
   ownerId?: string | null;
@@ -83,8 +84,19 @@ export function FileUploader({
   completeExtra?: Record<string, string>;
   /** Drop finished rows from this list when the parent shows uploaded files itself. */
   hideDone?: boolean;
+  /** Creates the owner record on the first upload (an empty class slot, FR-5.3). Called once. */
+  resolveOwnerId?: () => Promise<string>;
 }) {
   const [items, setItems] = React.useState<Item[]>([]);
+  const ownerPromise = React.useRef<Promise<string> | null>(null);
+  function owner(): Promise<string | null> {
+    if (ownerId || !resolveOwnerId) return Promise.resolve(ownerId ?? null);
+    ownerPromise.current ??= resolveOwnerId().catch((e) => {
+      ownerPromise.current = null;
+      throw e;
+    });
+    return ownerPromise.current;
+  }
   const update = (key: string, patch: Partial<Item>) =>
     setItems((prev) => prev.map((i) => (i.key === key ? { ...i, ...patch } : i)));
 
@@ -98,7 +110,7 @@ export function FileUploader({
         headers: Record<string, string>;
       }>(presignUrl, {
         ownerType,
-        ownerId: ownerId ?? null,
+        ownerId: await owner(),
         name: file.name,
         size: file.size,
       });

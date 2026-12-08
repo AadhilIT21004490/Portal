@@ -75,6 +75,7 @@ model User {
   paymentsConfirmed    Payment[]      @relation("PaymentConfirmer")
   refundsRecorded      Refund[]       @relation("RefundRecorder")
   registrationsDecided Registration[] @relation("RegistrationDecider")
+  noticesPosted        Notice[]       @relation("NoticePoster")
 
   @@map("users")
 }
@@ -248,6 +249,7 @@ model Course {
   syllabus      SyllabusItem[]
   batches       Batch[]
   registrations Registration[]
+  notices       Notice[]
 
   @@map("courses")
 }
@@ -262,7 +264,8 @@ model SyllabusItem {
   updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
 
-  course Course @relation(fields: [courseId], references: [id])
+  course  Course         @relation(fields: [courseId], references: [id])
+  classes ClassSession[]
 
   @@index([courseId])
   @@map("syllabus_items")
@@ -298,6 +301,8 @@ model Batch {
   course        Course         @relation(fields: [courseId], references: [id])
   enrolments    Enrolment[]
   registrations Registration[]
+  classes       ClassSession[]
+  notices       Notice[]
 
   @@index([courseId])
   @@map("batches")
@@ -519,4 +524,70 @@ model Refund {
   @@index([enrolmentId])
   @@index([refundedOn])
   @@map("refunds")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5: class calendar, materials and notices
+// ---------------------------------------------------------------------------
+
+/// One class of a batch (FR-5.1 to FR-5.6). Number is unique per live batch
+/// (partial index in SQL). Upcoming / today / completed come from
+/// src/server/status.ts, never stored.
+model ClassSession {
+  id             String    @id @default(uuid()) @db.Uuid
+  batchId        String    @map("batch_id") @db.Uuid
+  number         Int
+  topic          String?
+  /// Syllabus item it was filled from; its pre-uploaded materials show here too.
+  syllabusItemId String?   @map("syllabus_item_id") @db.Uuid
+  /// Null until a date is set (FR-5.3).
+  startsAt       DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime? @map("ends_at") @db.Timestamptz(3)
+  meetingLink    String?   @map("meeting_link")
+  lecturer       String?
+  notes          String?
+  /// Extra links for students, one URL each (FR-5.6).
+  links          String[]  @default([])
+  rescheduledAt  DateTime? @map("rescheduled_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  batch        Batch         @relation(fields: [batchId], references: [id])
+  syllabusItem SyllabusItem? @relation(fields: [syllabusItemId], references: [id])
+
+  @@index([batchId])
+  @@map("classes")
+}
+
+enum NoticeAudience {
+  all
+  course
+  batch
+}
+
+/// A notice to one batch, one course or every student (FR-9.1, FR-9.2).
+model Notice {
+  id             String         @id @default(uuid()) @db.Uuid
+  audience       NoticeAudience
+  courseId       String?        @map("course_id") @db.Uuid
+  batchId        String?        @map("batch_id") @db.Uuid
+  title          String
+  body           String
+  /// Asked to email: when the emails finished, and how many went out.
+  emailRequested Boolean        @default(false) @map("email_requested")
+  emailedAt      DateTime?      @map("emailed_at") @db.Timestamptz(3)
+  emailCount     Int?           @map("email_count")
+  postedById     String?        @map("posted_by") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt     DateTime?      @map("archived_at") @db.Timestamptz(3)
+
+  course   Course? @relation(fields: [courseId], references: [id])
+  batch    Batch?  @relation(fields: [batchId], references: [id])
+  postedBy User?   @relation("NoticePoster", fields: [postedById], references: [id])
+
+  @@index([courseId])
+  @@index([batchId])
+  @@map("notices")
 }

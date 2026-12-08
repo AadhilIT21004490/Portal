@@ -9,7 +9,8 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Phase 2 (Courses, batches, dashboard tiles): done; e2e exit check passes. Launch-course details to confirm are listed in `prisma/seed-data/launch-courses.ts`.
 - Phase 3 (Registrations and students): done; e2e exit check passes on a phone viewport.
 - Phase 4 (Payments): done; e2e exit check passes. Set `CRON_SECRET` on Vercel for the nightly reminders.
-- Next: Phase 5.
+- Phase 5 (Classes, materials, notices): done; e2e exit check passes.
+- Next: Phase 6 (Student portal).
 
 ## Rules for every task
 
@@ -65,6 +66,16 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Batches carry default due dates; instalments follow them until edited per student (`updateDueDates`).
 - Nightly reminders: `/api/cron/reminders` (Vercel cron, Bearer `CRON_SECRET`) runs `runPaymentReminders()`; each instalment is stamped before its email so it is never sent twice.
 - Due-soon/overdue rules are `reminderFor()` and `instalmentStatus()` in `src/server/status.ts`.
+
+## Classes and notices (Phase 5)
+
+- Classes are `ClassSession` rows (table `classes`), one per number per batch. New batches are filled from the syllabus and dated from the batch start date, class days and times (`scheduleDates()` in `src/server/class-schedule.ts`). Upcoming/today/completed is `classStatus()` in `src/server/status.ts`.
+- Empty calendar slots upload through `<FileUploader resolveOwnerId>`, which creates the class on the first file (FR-5.3).
+- A class shows its own `class_material` files plus the `syllabus_material` files of its syllabus item.
+- "All batches" on class details copies the details to that class number in the other batches of the course; dates stay per batch.
+- Notices: audience `all` / `course` / `batch` (a CHECK keeps the ids consistent). Recipients are users with an active enrolment in a live batch (`noticeRecipients()`).
+- Bulk emails (reschedules, notices) go out after the response through `later()` (`src/server/background.ts`); portal notifications are written first.
+- Student links point at `/portal/classes` and `/portal/notices`. Phase 6 builds those pages and widens read access to `class_material` and `notice_attachment`.
 
 ## Conventions
 

@@ -104,3 +104,21 @@ export function formatClockTime(hhmm: string): string {
   const h = Number(m[1]);
   return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
 }
+
+/** Sri Lanka has no daylight saving: always UTC+05:30. */
+const COLOMBO_OFFSET_MS = 330 * 60_000;
+
+/** "2026-12-08" + "18:30" Sri Lanka wall-clock -> UTC instant, or null if either is invalid. */
+export function colomboDateTime(dateText: string, hhmm: string): Date | null {
+  const day = parseDateInput(dateText);
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm);
+  if (!day || !m) return null;
+  return new Date(day.getTime() + (Number(m[1]) * 60 + Number(m[2])) * 60_000 - COLOMBO_OFFSET_MS);
+}
+
+/** UTC instant -> Sri Lanka { date: "2026-12-08", time: "18:30" } for form inputs. */
+export function colomboInputs(value: DateInput | null | undefined): { date: string; time: string } {
+  if (!value) return { date: "", time: "" };
+  const local = new Date(toDate(value).getTime() + COLOMBO_OFFSET_MS).toISOString();
+  return { date: local.slice(0, 10), time: local.slice(11, 16) };
+}

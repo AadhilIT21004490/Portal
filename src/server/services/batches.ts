@@ -3,6 +3,7 @@ import { defaultDueDates } from "@/server/payments-math";
 import type { RequestContext } from "@/server/auth/guards";
 import { isUniqueViolation, prisma } from "@/server/db";
 import type { CourseRow } from "@/server/services/courses";
+import { fillClassesFromSyllabus } from "@/server/services/classes";
 import type { BatchInput } from "@/server/validation/courses";
 
 /** Batches of class courses and sessions of the Mock Interview Program (FR-3.2, FR-3.3). */
@@ -68,12 +69,18 @@ async function assertCodeFree(courseId: string, code: string, exceptId?: string)
 
 export async function createBatch(ctx: RequestContext, course: CourseRow, input: BatchInput) {
   await assertCodeFree(course.id, input.code);
+  let created;
   try {
-    return await ctx.db.batch.create({ data: { courseId: course.id, ...toData(course, input) } });
+    created = await ctx.db.batch.create({
+      data: { courseId: course.id, ...toData(course, input) },
+    });
   } catch (e) {
     if (isUniqueViolation(e)) throw new BatchError(`${input.code} already exists in this course`);
     throw e;
   }
+  // FR-5.1: the class calendar starts pre-filled from the course syllabus.
+  if (course.grouping === "batch") await fillClassesFromSyllabus(ctx, created.id);
+  return created;
 }
 
 export async function updateBatch(

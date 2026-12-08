@@ -52,6 +52,15 @@ const OWNER_EXISTS: Record<string, (id: string) => Promise<boolean>> = {
       where: { id, archivedAt: null, enrolment: { archivedAt: null } },
       select: { id: true },
     })),
+  class_material: async (id) =>
+    uuid.safeParse(id).success &&
+    !!(await prisma.classSession.findFirst({
+      where: { id, archivedAt: null, batch: { archivedAt: null } },
+      select: { id: true },
+    })),
+  notice_attachment: async (id) =>
+    uuid.safeParse(id).success &&
+    !!(await prisma.notice.findFirst({ where: { id, archivedAt: null }, select: { id: true } })),
   syllabus_material: async (id) =>
     uuid.safeParse(id).success &&
     !!(await prisma.syllabusItem.findFirst({

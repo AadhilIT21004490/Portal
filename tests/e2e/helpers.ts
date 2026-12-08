@@ -97,6 +97,14 @@ export async function archiveCourseByCode(code: string) {
       `UPDATE syllabus_items SET archived_at = now(), updated_at = now() WHERE course_id = $1 AND archived_at IS NULL`,
       [id],
     );
+    await pool.query(
+      `UPDATE classes SET archived_at = now(), updated_at = now() WHERE archived_at IS NULL AND batch_id IN (SELECT id FROM batches WHERE course_id = $1)`,
+      [id],
+    );
+    await pool.query(
+      `UPDATE notices SET archived_at = now(), updated_at = now() WHERE course_id = $1 AND archived_at IS NULL`,
+      [id],
+    );
     await pool.query(`UPDATE courses SET archived_at = now(), updated_at = now() WHERE id = $1`, [
       id,
     ]);
@@ -261,4 +269,38 @@ export async function tryChangeLockedRate(enrolmentId: string, rate: string) {
   } catch (e) {
     return (e as Error).message;
   }
+}
+
+/**
+ * Phase 5: give a test batch a schedule (starts next Monday, Tue and Sat at
+ * 18:30 Sri Lanka time) and a syllabus of `topics` classes.
+ */
+export async function addTestSchedule(
+  courseId: string,
+  batchId: string,
+  topics: number,
+  total: number,
+) {
+  const now = new Date();
+  const monday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7 || 7));
+  await pool.query(
+    `UPDATE batches SET start_date = $2, class_days = $4, class_start_time = $5,
+       class_end_time = $6, total_classes = $3, updated_at = now() WHERE id = $1`,
+    [batchId, monday.toISOString().slice(0, 10), total, ["Tue", "Sat"], "18:30", "20:30"],
+  );
+  for (let n = 1; n <= topics; n++)
+    await pool.query(
+      `INSERT INTO syllabus_items (id, course_id, number, topic, updated_at) VALUES ($1, $2, $3, $4, now())`,
+      [randomUUID(), courseId, n, `E2E topic ${n}`],
+    );
+}
+
+/** Notification types a user has received, newest first. */
+export async function notificationTypes(userId: string) {
+  const { rows } = await pool.query<{ type: string; title: string }>(
+    `SELECT type, title FROM notifications WHERE user_id = $1 ORDER BY created_at DESC`,
+    [userId],
+  );
+  return rows;
 }

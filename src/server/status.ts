@@ -61,3 +61,17 @@ export function reminderFor(
   if (days <= 3) return i.dueSoonSentAt ? null : "due_soon";
   return null;
 }
+
+export type ClassStatus = "upcoming" | "today" | "done";
+
+/**
+ * FR-5.1: a class is "today" on its Sri Lanka calendar day, "done" (completed)
+ * on later days, otherwise "upcoming". A class with no date yet is upcoming.
+ */
+export function classStatus(startsAt: Date | null, now: Date = new Date()): ClassStatus {
+  if (!startsAt) return "upcoming";
+  const day = colomboToday(startsAt).getTime();
+  const today = colomboToday(now).getTime();
+  if (day === today) return "today";
+  return day < today ? "done" : "upcoming";
+}
