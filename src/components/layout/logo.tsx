@@ -37,7 +37,7 @@ export function Logo({
         <rect x="9" y="30" width="22" height="3" rx="1.5" className="fill-accent" />
       </svg>
       <span className={cn("leading-tight", inverted ? "text-white" : "text-primary")}>
-        <span className="block text-sm font-bold tracking-wide">ACL Academy</span>
+        <span className="block font-display text-sm font-extrabold tracking-wide">ACL Academy</span>
         <span className={cn("block text-[11px]", inverted ? "text-primary-100" : "text-muted")}>
           Quantity Surveying
         </span>

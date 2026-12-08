@@ -56,7 +56,7 @@ export function CourseTile({
         ).map(([label, value]) => (
           <div key={label} className="flex min-w-0 flex-col-reverse">
             <dt className={cn("truncate text-xs", t.sub)}>{label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+            <dd className="font-display text-xl font-bold tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>

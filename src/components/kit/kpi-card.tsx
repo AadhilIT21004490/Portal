@@ -25,7 +25,7 @@ export function KpiCard({
       </div>
       <p
         className={cn(
-          "mt-1.5 text-xl font-semibold tabular-nums",
+          "mt-1.5 font-display text-xl font-bold tabular-nums",
           tone === "success" && "text-success",
           tone === "danger" && "text-danger",
           tone === "accent" && "text-accent-700",

@@ -65,7 +65,7 @@ export function PayRing({
             y="50"
             textAnchor="middle"
             dominantBaseline="central"
-            className="rotate-90 fill-ink text-[18px] font-semibold"
+            className="rotate-90 fill-ink font-display text-[18px] font-bold"
             style={{ transformOrigin: "50px 50px" }}
           >
             {pct}%

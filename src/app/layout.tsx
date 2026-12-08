@@ -1,16 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Poppins } from "next/font/google";
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "@/components/ui/toaster";
 import { EnvBanner } from "@/components/layout/env-banner";
 import "./globals.css";
 
-// NFR-4.2: Poppins is the only font.
-const poppins = Poppins({
+// NFR-4.2 (font pairing changed at ACL's request): Inter for text, forms and tables;
+// Plus Jakarta Sans for headings and key figures; JetBrains Mono for codes.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-poppins",
+  weight: ["500", "600", "700", "800"],
+  variable: "--font-jakarta",
   display: "swap",
 });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
 
 // Every page reads the session or settings, so nothing is prerendered at build time.
 export const dynamic = "force-dynamic";
@@ -29,7 +32,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={poppins.variable}>
+    <html lang="en" className={`${inter.variable} ${jakarta.variable} ${mono.variable}`}>
       <body>
         <EnvBanner />
         {children}

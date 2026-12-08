@@ -210,7 +210,7 @@ export function renderEmail(
     )
     .join("");
 
-  const html = `<!doctype html><html><body style="margin:0;background:${C.page};font-family:Poppins,Arial,sans-serif;color:${C.ink}">
+  const html = `<!doctype html><html><body style="margin:0;background:${C.page};font-family:Inter,Segoe UI,Arial,sans-serif;color:${C.ink}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page};padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;overflow:hidden">
 <tr><td style="background:${C.primary};padding:20px 28px;color:#fff;font-weight:700;font-size:18px">ACL Academy<div style="height:3px;width:40px;background:${C.accent};margin-top:8px;border-radius:2px"></div></td></tr>

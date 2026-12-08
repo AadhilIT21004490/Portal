@@ -107,7 +107,7 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 
 ## Conventions
 
-- Theme tokens are in `src/app/globals.css`: `primary-*` (#0F3590), `accent-*` (#F5925A), `bg-page` (#F4F1EA). Poppins only. Course colours come from `COURSE_TONES` in `src/components/kit/tones.ts`.
+- Theme tokens are in `src/app/globals.css`: `primary-*` (#0F3590), `accent-*` (#F5925A), `bg-page` (#F4F1EA). Fonts (from `next/font` in `src/app/layout.tsx`): Inter for text (`font-sans`), Plus Jakarta Sans for h1–h4 and key figures (`font-display`), JetBrains Mono for codes (`font-mono`). Course colours come from `COURSE_TONES` in `src/components/kit/tones.ts`.
 - Custom breakpoints: `tab:` = 600 px (tables become cards below it), `nav:` = 900 px (admin sidebar becomes chips below it).
 - Shared components live in `src/components/kit` (spec B6 Phase 0 list) and `src/components/ui` (shadcn-style primitives). See them all at `/admin/ui-kit`.
 - File type and size rules are in `src/lib/files.ts`; the server must repeat them.

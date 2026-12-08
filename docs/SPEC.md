@@ -76,7 +76,7 @@ Several people can hold the Admin role. Every admin has full rights.
 - **Session:** one intake of the Mock Interview Program (for example Nov 2026 APC).
 - **Instalment plan:** full payment, 2 payments (advance + final) or 3 payments.
 - **Locked rate:** the exchange rate to LKR saved with a payment on its payment date and never changed afterwards.
-- **Branding:** ACL logo; font **Poppins** only; colours **#0F3590** (primary), **#F5925A** (accent), **#F4F1EA** (page background).
+- **Branding:** ACL logo; fonts **Inter** (text), **Plus Jakarta Sans** (headings and key figures) and **JetBrains Mono** (codes); colours **#0F3590** (primary), **#F5925A** (accent), **#F4F1EA** (page background).
 
 ## A2. Functional requirements: admin portal
 
@@ -297,7 +297,7 @@ Targets assume up to about 1,000 students, a small number of admin users and 100
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | NFR-4.1 | Mobile first and responsive from 360 px phones to desktop; the student portal and registration forms must be fully usable on a phone. The admin sidebar becomes scrolling chips under 900 px; tables become stacked cards under 600 px. | Must |
-| NFR-4.2 | ACL branding through a Tailwind theme: ACL logo; Poppins as the only font; colours #0F3590 (primary), #F5925A (accent), #F4F1EA (page background). | Must |
+| NFR-4.2 | ACL branding through a Tailwind theme: ACL logo; Inter for text, Plus Jakarta Sans for headings and key figures, JetBrains Mono for codes; colours #0F3590 (primary), #F5925A (accent), #F4F1EA (page background). | Must |
 | NFR-4.3 | Accessibility to WCAG 2.1 AA: contrast, keyboard use, labels on every form field. | Should |
 | NFR-4.4 | English interface; dates shown as DD MMM YYYY; money shown with currency code and thousands separators. | Must |
 | NFR-4.5 | Full-screen presentation mode for demos. | Could |
@@ -368,7 +368,7 @@ The prototype also has attendance and lifetime-access request screens. **Do not 
 | 6 | "Copy as spreadsheet" copies tab-separated text | Real .xlsx and PDF downloads | FR-4.6, FR-8.4 |
 | 7 | Reminders only through WhatsApp links | WhatsApp link plus the email reminder button | FR-4.1, FR-17.2 |
 | 8 | Batch rename rewrites every linked record by name | Records link by batch ID | NFR-5.3 |
-| 9 | Plus Jakarta Sans + Inter; extra tile colours #1B6E80, #7A3E6C, #C26544 | Poppins only; #0F3590, #F5925A, #F4F1EA; tiles use shades of the first two | NFR-4.2 |
+| 9 | Plus Jakarta Sans + Inter; extra tile colours #1B6E80, #7A3E6C, #C26544 | Inter, Plus Jakarta Sans and JetBrains Mono; #0F3590, #F5925A, #F4F1EA; tiles use shades of the first two | NFR-4.2 |
 | 10 | Data kept in the browser (IndexedDB) | PostgreSQL through server actions | NFR-6.1 |
 
 ## B3. Tech stack
@@ -376,7 +376,7 @@ The prototype also has attendance and lifetime-access request screens. **Do not 
 | Layer | Choice | Requirement |
 | --- | --- | --- |
 | Framework | Next.js 15 (App Router), TypeScript, React Server Components + Server Actions | NFR-6.1 |
-| Styling | Tailwind CSS v4 with ACL theme tokens; Poppins (via `next/font`); colours #0F3590, #F5925A, #F4F1EA | NFR-4.2 |
+| Styling | Tailwind CSS v4 with ACL theme tokens; Inter, Plus Jakarta Sans and JetBrains Mono (via `next/font`); colours #0F3590, #F5925A, #F4F1EA | NFR-4.2 |
 | Icons | lucide-react | NFR-6.1 |
 | UI primitives | shadcn/ui (Radix based, copied into the repo) | NFR-4.3 |
 | Tables | TanStack Table | NFR-2.4 |
@@ -484,7 +484,7 @@ Each phase ends with something ACL can click through on staging. A phase is done
 ### Phase 0: Foundation (week 1)
 
 - [ ] Next.js + TypeScript + Tailwind v4 + lucide-react + shadcn/ui; ESLint, Prettier, Husky
-- [ ] Tailwind theme: Poppins only; #0F3590 (primary), #F5925A (accent), #F4F1EA (page background); ACL logo (NFR-4.2)
+- [ ] Tailwind theme: Inter, Plus Jakarta Sans and JetBrains Mono; #0F3590 (primary), #F5925A (accent), #F4F1EA (page background); ACL logo (NFR-4.2)
 - [ ] App shells: admin top bar + sidebar, student layout, public layout, footer with ACL contacts (FR-14.2, FR-15.11)
 - [ ] UI kit ported from the prototype: CourseTile, BatchBox, CourseHero with KPI strip, KpiCard, PayRing box, FinanceBox, ClassTile (empty / upcoming / today / done), DropZone (10-file limit), FileChip, MockCard, TeamsLinkBox, AssessmentCard, StatusTag, PillTabs, UnderlineTabs, StackTable (rows become cards under 600 px), FormDialog, ConfirmDialog, Toast, WhatsAppLink
 - [ ] GitHub repo, PR template, GitHub Actions CI; dev, staging and prod environments; Sentry (NFR-6.2, NFR-6.5)
@@ -641,7 +641,7 @@ Payments (phase 4) is the longest and riskiest phase, so it gets 3 weeks and the
 | D-2 | Lifetime-access requests are out of scope for release 1. Do not build the prototype's request screens or table. | A1.1, B2, B5 |
 | D-3 | Student payment uploads stay Pending and do not count as paid until ACL confirms them. | FR-7.7 |
 | D-4 | Approving a registration creates the student account. There is no manual account linking. | FR-1.2, FR-12.2 |
-| D-5 | Poppins is the only font. Colours are #0F3590, #F5925A and #F4F1EA. | NFR-4.2 |
+| D-5 | Fonts are Inter (text), Plus Jakarta Sans (headings, key figures) and JetBrains Mono (codes); changed from Poppins-only at ACL's request, Dec 2026. Colours are #0F3590, #F5925A and #F4F1EA. | NFR-4.2 |
 | D-6 | Only three roles: Admin (Super admin), Student (students and candidates), Applicant. No lecturer role. | A1.3 |
 
 ## C2. Corrections made to version 1

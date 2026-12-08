@@ -30,7 +30,7 @@ export function CourseHero({
         {kpis.map((k) => (
           <div key={k.label} className="rounded-xl bg-white/10 p-3 backdrop-blur-sm">
             <dt className={cn("text-xs", t.sub)}>{k.label}</dt>
-            <dd className="mt-0.5 text-base font-semibold tabular-nums">{k.value}</dd>
+            <dd className="mt-0.5 font-display text-base font-bold tabular-nums">{k.value}</dd>
           </div>
         ))}
       </dl>

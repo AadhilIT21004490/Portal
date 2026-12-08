@@ -2,12 +2,14 @@
 
 /*
  * ACL Academy theme (NFR-4.2, D-5).
- * Poppins is the only font. Brand colours: #0F3590 primary, #F5925A accent, #F4F1EA page.
+ * Fonts: Inter (text), Plus Jakarta Sans (headings, figures), JetBrains Mono (codes). Brand colours: #0F3590 primary, #F5925A accent, #F4F1EA page.
  * Every other colour here is a tint or shade of those two, plus neutral greys
  * and the status colours that tags need.
  */
 @theme {
-  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* NFR-4.1 layout breakpoints: tables stack below 600 px, admin sidebar becomes chips below 900 px */
   --breakpoint-tab: 37.5rem; /* 600px */
@@ -58,6 +60,19 @@
   }
   body {
     @apply min-h-dvh font-sans;
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+    letter-spacing: -0.01em;
+  }
+  td,
+  th,
+  dd {
+    font-variant-numeric: tabular-nums;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary-500;
