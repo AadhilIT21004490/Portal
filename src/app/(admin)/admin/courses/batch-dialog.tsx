@@ -144,6 +144,41 @@ export function BatchDialog({
         </>
       )}
 
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-medium">
+          {isBatch ? "Payment due dates" : "Payment due date"}
+        </legend>
+        <p className="text-xs text-muted">
+          New students get these dates. Changing them moves students still on the old dates; dates
+          you set for one student stay.
+        </p>
+        <div className={isBatch ? "grid gap-4 tab:grid-cols-3" : "grid gap-4 tab:grid-cols-2"}>
+          <Field
+            label={isBatch ? "1st payment" : "Due"}
+            name="firstDueDate"
+            type="date"
+            defaultValue={values.firstDueDate}
+          />
+          {isBatch && (
+            <>
+              <Field
+                label="2nd payment"
+                name="secondDueDate"
+                type="date"
+                defaultValue={values.secondDueDate}
+                hint="3-payment plan only"
+              />
+              <Field
+                label="Final payment"
+                name="finalDueDate"
+                type="date"
+                defaultValue={values.finalDueDate}
+              />
+            </>
+          )}
+        </div>
+      </fieldset>
+
       <Field
         label="WhatsApp group link (optional)"
         name="whatsappGroupUrl"

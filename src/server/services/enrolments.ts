@@ -4,7 +4,13 @@ import { issueAuthToken } from "@/server/auth/tokens";
 import { type Db, isUniqueViolation, prisma, TX_OPTIONS } from "@/server/db";
 import { sendTemplate } from "@/server/email/send";
 import { env } from "@/server/env";
-import { appliedAmount, multiplyByRate, netFee, splitInstalments } from "@/server/payments-math";
+import {
+  appliedAmount,
+  defaultDueDates,
+  multiplyByRate,
+  netFee,
+  splitInstalments,
+} from "@/server/payments-math";
 import { currentRates } from "@/server/services/exchange-rates";
 import { notify } from "@/server/services/notifications";
 
@@ -58,6 +64,10 @@ export interface FirstPayment {
 type BatchWithCourse = {
   id: string;
   code: string;
+  /** O-5 defaults; absent means none set. */
+  firstDueDate?: Date | null;
+  secondDueDate?: Date | null;
+  finalDueDate?: Date | null;
   course: { id: string; name: string; currency: string; plansAllowed: number[]; type: string };
 };
 
@@ -130,8 +140,15 @@ async function createEnrolment(
       registrationId,
     },
   });
-  for (const i of splitInstalments(net, terms.plan)) {
-    await tx.instalment.create({ data: { enrolmentId: enrolment.id, ...i } });
+  const dues = defaultDueDates(terms.plan, {
+    first: batch.firstDueDate ?? null,
+    second: batch.secondDueDate ?? null,
+    final: batch.finalDueDate ?? null,
+  });
+  for (const [idx, i] of splitInstalments(net, terms.plan).entries()) {
+    await tx.instalment.create({
+      data: { enrolmentId: enrolment.id, ...i, dueDate: dues[idx] ?? null },
+    });
   }
   return enrolment;
 }

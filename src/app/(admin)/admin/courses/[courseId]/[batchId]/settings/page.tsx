@@ -49,7 +49,11 @@ export default async function BatchSettingsPage({
     fee: batch.fee?.toString() ?? "",
     defaultPlan: String(batch.defaultPlan ?? course.defaultPlan),
     whatsappGroupUrl: batch.whatsappGroupUrl ?? "",
+    firstDueDate: toDateInputValue(batch.firstDueDate),
+    secondDueDate: toDateInputValue(batch.secondDueDate),
+    finalDueDate: toDateInputValue(batch.finalDueDate),
   };
+  const due = (d: Date | null) => (d ? formatDay(d) : "Not set");
 
   const time = [batch.classStartTime, batch.classEndTime]
     .filter((t): t is string => !!t)
@@ -70,6 +74,13 @@ export default async function BatchSettingsPage({
           ["Default payment plan", PLAN_LABELS[batch.defaultPlan ?? course.defaultPlan]],
         ] as [string, React.ReactNode][])
       : []),
+    ...(isBatch
+      ? ([
+          ["1st payment due", due(batch.firstDueDate)],
+          ["2nd payment due (3-payment plan)", due(batch.secondDueDate)],
+          ["Final payment due", due(batch.finalDueDate)],
+        ] as [string, React.ReactNode][])
+      : ([["Payment due", due(batch.firstDueDate)]] as [string, React.ReactNode][])),
     [
       "Registration link",
       batch.status === "completed" ? (

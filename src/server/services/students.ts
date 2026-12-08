@@ -7,71 +7,18 @@ import type { RequestContext } from "@/server/auth/guards";
 import { isUniqueViolation, prisma, TX_OPTIONS } from "@/server/db";
 import { sendTemplate } from "@/server/email/send";
 import { env } from "@/server/env";
-import {
-  allocatePaid,
-  netFee,
-  paymentSlots,
-  subtractMoney,
-  sumMoney,
-} from "@/server/payments-math";
-import { colomboToday, instalmentStatus } from "@/server/status";
+import { enrolmentMoney } from "@/server/enrolment-money";
+import { paymentSlots, sumMoney } from "@/server/payments-math";
+import { paidByEnrolment, paidOf } from "@/server/services/payments";
+import { colomboToday } from "@/server/status";
+
+export { enrolmentMoney };
 
 /** Students and enrolments for admins (FR-4.1 to FR-4.7, FR-10.2). */
 
 export class StudentError extends Error {}
 
 const live = { archivedAt: null };
-
-/** Confirmed payments per enrolment, summed in SQL (NFR-2.4, NFR-5.1). */
-async function paidByEnrolment(enrolmentIds: string[]) {
-  if (!enrolmentIds.length) return new Map<string, string>();
-  const sums = await prisma.payment.groupBy({
-    by: ["enrolmentId"],
-    where: { enrolmentId: { in: enrolmentIds }, status: "confirmed", ...live },
-    _sum: { appliedAmount: true },
-  });
-  return new Map(sums.map((s) => [s.enrolmentId, (s._sum.appliedAmount ?? "0").toString()]));
-}
-
-/** Money and instalment status for one enrolment; the admin and student views share it (FR-15.3). */
-export function enrolmentMoney(
-  e: {
-    fee: { toString(): string };
-    discountAmount: { toString(): string };
-    instalments: {
-      number: number;
-      label: string;
-      amount: { toString(): string };
-      dueDate: Date | null;
-    }[];
-  },
-  paid: string,
-  today = colomboToday(),
-) {
-  const net = netFee(e.fee.toString(), e.discountAmount.toString());
-  const { paid: perInstalment } = allocatePaid(
-    e.instalments.map((i) => i.amount.toString()),
-    paid,
-  );
-  const balance = subtractMoney(net, paid);
-  return {
-    net,
-    paid,
-    balance: toCents(balance) < 0n ? "0.00" : balance,
-    discounted: toCents(e.discountAmount.toString()) > 0n,
-    instalments: e.instalments.map((i, idx) => ({
-      number: i.number,
-      label: i.label,
-      amount: i.amount.toString(),
-      dueDate: i.dueDate,
-      paid: perInstalment[idx]!,
-      status: instalmentStatus(
-        { amount: i.amount.toString(), paid: perInstalment[idx]!, dueDate: i.dueDate },
-        today,
-      ),
-    })),
-  };
-}
 
 /** FR-4.1 / FR-10.2: everyone in a batch or session, with fees, payments and a totals row. */
 export async function batchStudents(batchId: string) {
@@ -99,7 +46,7 @@ export async function batchStudents(batchId: string) {
     currency: e.currency,
     plan: e.plan,
     mockPackage: e.mockPackage,
-    ...enrolmentMoney(e, paid.get(e.id) ?? "0.00", today),
+    ...enrolmentMoney(e, paidOf(paid, e.id), today),
   }));
   return {
     rows,
@@ -220,18 +167,42 @@ export async function studentProfile(id: string) {
           batch: { include: { course: true } },
           instalments: { where: live, orderBy: { number: "asc" } },
           payments: { where: live, orderBy: [{ paidOn: "desc" }, { createdAt: "desc" }] },
+          refunds: {
+            where: live,
+            orderBy: [{ refundedOn: "desc" }, { createdAt: "desc" }],
+            include: { recordedBy: { select: { name: true } } },
+          },
         },
       },
       registrations: { where: live, select: { id: true, batchId: true, createdAt: true } },
     },
   });
   if (!student) return null;
-  const paid = await paidByEnrolment(student.enrolments.map((e) => e.id));
+  const paymentIds = student.enrolments.flatMap((e) => e.payments.map((p) => p.id));
+  const [paid, receipts] = await Promise.all([
+    paidByEnrolment(student.enrolments.map((e) => e.id)),
+    paymentIds.length
+      ? prisma.file.findMany({
+          where: {
+            ownerType: "payment_receipt",
+            ownerId: { in: paymentIds },
+            status: "ready",
+            ...live,
+          },
+          select: { id: true, ownerId: true, name: true, size: true },
+          orderBy: { createdAt: "asc" },
+        })
+      : [],
+  ]);
   return {
     ...student,
     enrolments: student.enrolments.map((e) => ({
       ...e,
-      money: enrolmentMoney(e, paid.get(e.id) ?? "0.00"),
+      money: enrolmentMoney(e, paidOf(paid, e.id)),
+      payments: e.payments.map((p) => ({
+        ...p,
+        receipts: receipts.filter((f) => f.ownerId === p.id),
+      })),
     })),
   };
 }

@@ -1,7 +1,113 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+import Link from "next/link";
+import { KpiCard, Pager, StackTable, WhatsAppLink } from "@/components/kit";
+import { PageHeader } from "@/components/layout/page-header";
+import { formatDay } from "@/lib/dates";
+import { formatAmount, formatMoney } from "@/lib/money";
+import { requireAdmin } from "@/server/auth/guards";
+import { listRefunds, PAYMENT_PAGE_SIZE, paymentYears } from "@/server/services/payments";
 
 export const metadata = { title: "Refunds" };
 
-export default function Page() {
-  return <PagePlaceholder title="Refunds" phase={4} requirements="FR-4.5" />;
+/** FR-4.5: refunds with the student's details; deducted from paid totals and income. */
+export default async function RefundsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ year?: string; page?: string }>;
+}) {
+  await requireAdmin();
+  const sp = await searchParams;
+  const years = await paymentYears();
+  const year =
+    sp.year === "all" ? undefined : years.includes(Number(sp.year)) ? Number(sp.year) : years[0];
+  const page = Math.max(1, Number(sp.page) || 1);
+  const { rows, total, totalLkr } = await listRefunds({ year, page });
+
+  return (
+    <>
+      <PageHeader
+        title="Refunds"
+        description="Record a refund from the student's page. Each one is deducted from that student's paid total and from income."
+      />
+      <div className="mb-5 flex flex-wrap items-end gap-3">
+        <form method="get" className="flex items-end gap-2" aria-label="Filter refunds">
+          <label className="grid gap-1 text-xs text-muted">
+            Year
+            <select
+              name="year"
+              defaultValue={year ? String(year) : "all"}
+              className="h-10 rounded-lg border border-line bg-white px-3 text-sm"
+            >
+              <option value="all">All years</option>
+              {years.map((y) => (
+                <option key={y}>{y}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="submit"
+            className="h-10 rounded-lg border border-line bg-white px-4 text-sm font-medium"
+          >
+            Show
+          </button>
+        </form>
+        <KpiCard
+          className="min-w-48"
+          label={`Refunded${year ? ` in ${year}` : ""} (LKR)`}
+          value={formatAmount(totalLkr)}
+          hint={`${total} refund${total === 1 ? "" : "s"}`}
+        />
+      </div>
+      <StackTable
+        caption="Refunds"
+        rows={rows}
+        rowKey={(r) => r.id}
+        emptyText="No refunds."
+        columns={[
+          {
+            key: "student",
+            header: "Student",
+            primary: true,
+            cell: (r) => (
+              <Link
+                href={`/admin/students/${r.enrolment.student.id}`}
+                className="font-medium text-primary hover:underline"
+              >
+                {r.enrolment.student.fullName}
+              </Link>
+            ),
+          },
+          {
+            key: "contact",
+            header: "Contact",
+            cell: (r) => (
+              <span className="inline-flex flex-col items-end gap-0.5 tab:items-start">
+                <span className="break-all">{r.enrolment.student.email}</span>
+                <WhatsAppLink phone={r.enrolment.student.whatsapp} />
+              </span>
+            ),
+          },
+          {
+            key: "course",
+            header: "Course",
+            cell: (r) => `${r.enrolment.batch.course.name} · ${r.enrolment.batch.code}`,
+          },
+          { key: "date", header: "Refunded on", cell: (r) => formatDay(r.refundedOn) },
+          {
+            key: "amount",
+            header: "Amount",
+            align: "right",
+            cell: (r) => formatMoney(r.amount, r.currency),
+          },
+          { key: "lkr", header: "LKR", align: "right", cell: (r) => formatAmount(r.amountLkr) },
+          { key: "reason", header: "Reason", cell: (r) => r.reason },
+          { key: "by", header: "Recorded by", hideOnCard: true, cell: (r) => r.recordedBy.name },
+        ]}
+      />
+      <Pager
+        page={page}
+        pages={Math.max(1, Math.ceil(total / PAYMENT_PAGE_SIZE))}
+        query={{ year: year ? String(year) : "all" }}
+      />
+    </>
+  );
 }

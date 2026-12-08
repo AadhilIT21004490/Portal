@@ -15,6 +15,8 @@ const schema = z.object({
   EMAIL_FROM: z.string().default("ACL Academy <admin@aclacademysl.com>"),
   ADMIN_NOTIFY_EMAIL: z.email().default("admin@aclacademysl.com"),
   RESEND_API_KEY: z.string().optional(),
+  /** Vercel Cron sends it as a Bearer token; at least 16 characters. */
+  CRON_SECRET: z.string().min(16).optional(),
   S3_ENDPOINT: z.string().optional(),
   S3_REGION: z.string().default("auto"),
   S3_BUCKET: z.string().optional(),

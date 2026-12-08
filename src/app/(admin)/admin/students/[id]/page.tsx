@@ -11,6 +11,15 @@ import { requireAdmin } from "@/server/auth/guards";
 import { listBatches } from "@/server/services/batches";
 import { studentProfile } from "@/server/services/students";
 import { studentValues } from "../student-values";
+import {
+  DueDatesDialog,
+  FeePlanDialog,
+  PaymentActions,
+  RecordPaymentDialog,
+  RefundDialog,
+} from "../../payments/payment-dialogs";
+import { PAYMENT_STATUS_LABEL } from "../../payments/payments-table";
+import { enrolmentRef, paymentRef, ratesMap, todayInput } from "../../payments/refs";
 import { MoveEnrolment, ProfileActions } from "./profile-actions";
 
 export const metadata = { title: "Student" };
@@ -38,6 +47,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
   const s = await studentProfile(id);
   if (!s) notFound();
 
+  const [rates, today] = [await ratesMap(), todayInput()];
   const courseIds = [...new Set(s.enrolments.map((e) => e.batch.courseId))];
   const batchesByCourse = new Map(
     await Promise.all(courseIds.map(async (c) => [c, await listBatches(c)] as const)),
@@ -129,6 +139,26 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
           const others = (batchesByCourse.get(course.id) ?? [])
             .filter((b) => b.id !== e.batchId)
             .map((b) => ({ value: b.id, label: b.code }));
+          const ref = enrolmentRef(e, `${s.fullName} · ${course.code} ${e.batch.code}`);
+          const boxes: [string, string, string?][] = [
+            ["Fee", formatMoney(e.fee, e.currency)],
+            [
+              "Discount",
+              m.discounted
+                ? `${formatMoney(e.discountAmount, e.currency)}${e.discountNote ? ` (${e.discountNote})` : ""}`
+                : "None",
+            ],
+            ["Paid", formatMoney(m.paid, e.currency)],
+            [
+              "Balance",
+              formatMoney(m.balance, e.currency),
+              toCents(m.balance) > 0n ? "text-danger" : "text-success",
+            ],
+          ];
+          if (toCents(m.refunded) > 0n)
+            boxes.push(["Refunded", formatMoney(m.refunded, e.currency)]);
+          if (toCents(m.overpaid) > 0n)
+            boxes.push(["Overpaid", formatMoney(m.overpaid, e.currency), "text-warning"]);
           return (
             <Card key={e.id}>
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -146,38 +176,43 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                     {e.status === "withdrawn" && " · Withdrawn"}
                   </p>
                 </div>
-                <MoveEnrolment
-                  enrolmentId={e.id}
-                  current={e.batch.code}
-                  options={others}
-                  word={word}
-                />
+                <div className="flex flex-wrap gap-2">
+                  <RecordPaymentDialog enrolment={ref} rates={rates} today={today} />
+                  <FeePlanDialog
+                    enrolmentId={e.id}
+                    values={{
+                      fee: e.fee.toString(),
+                      discountAmount: e.discountAmount.toFixed(2),
+                      discountNote: e.discountNote ?? "",
+                      plan: e.plan,
+                      currency: e.currency,
+                    }}
+                    plansAllowed={course.plansAllowed}
+                    mock={course.type === "mock_interview"}
+                  />
+                  <DueDatesDialog enrolment={ref} />
+                  {toCents(m.paid) > 0n && (
+                    <RefundDialog enrolment={ref} rates={rates} today={today} />
+                  )}
+                  <MoveEnrolment
+                    enrolmentId={e.id}
+                    current={e.batch.code}
+                    options={others}
+                    word={word}
+                  />
+                </div>
               </div>
+              {m.pendingCount > 0 && (
+                <p className="mb-3 rounded-xl bg-warning-50 px-4 py-2 text-sm text-warning">
+                  {m.pendingCount} upload{m.pendingCount === 1 ? "" : "s"} awaiting check: not
+                  counted as paid until confirmed.
+                </p>
+              )}
               <dl className="mb-4 grid grid-cols-2 gap-3 text-sm tab:grid-cols-4">
-                {(
-                  [
-                    ["Fee", formatMoney(e.fee, e.currency)],
-                    [
-                      "Discount",
-                      m.discounted
-                        ? `${formatMoney(e.discountAmount, e.currency)}${e.discountNote ? ` (${e.discountNote})` : ""}`
-                        : "None",
-                    ],
-                    ["Paid", formatMoney(m.paid, e.currency)],
-                    ["Balance", formatMoney(m.balance, e.currency)],
-                  ] as const
-                ).map(([k, v]) => (
+                {boxes.map(([k, v, tone]) => (
                   <div key={k} className="rounded-xl bg-page px-3 py-2">
                     <dt className="text-xs text-muted">{k}</dt>
-                    <dd
-                      className={
-                        k === "Balance" && toCents(m.balance) > 0n
-                          ? "font-semibold text-danger"
-                          : "font-semibold"
-                      }
-                    >
-                      {v}
-                    </dd>
+                    <dd className={`font-semibold ${tone ?? ""}`}>{v}</dd>
                   </div>
                 ))}
               </dl>
@@ -212,7 +247,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                   },
                 ]}
               />
-              <h3 className="mt-5 mb-2 text-sm font-semibold">Payments</h3>
+              <h3 className="mt-5 mb-2 text-sm font-semibold">Payment history</h3>
               <StackTable
                 caption="Payments"
                 rows={e.payments}
@@ -229,25 +264,111 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                     key: "amount",
                     header: "Amount",
                     align: "right",
-                    cell: (p) => formatMoney(p.amount, p.currency),
+                    cell: (p) => (
+                      <span className="inline-flex flex-col items-end">
+                        <span>{formatMoney(p.amount, p.currency)}</span>
+                        {p.currency !== "LKR" && (
+                          <span className="text-xs text-muted">
+                            @ {p.rateToLkr.toFixed(4)} = {formatMoney(p.amountLkr, "LKR")}
+                          </span>
+                        )}
+                      </span>
+                    ),
                   },
                   {
                     key: "applied",
                     header: `Counts as (${e.currency})`,
                     align: "right",
-                    cell: (p) => formatMoney(p.appliedAmount, e.currency),
+                    cell: (p) =>
+                      p.status === "confirmed" ? formatMoney(p.appliedAmount, e.currency) : "—",
                   },
-                  { key: "method", header: "Method", cell: (p) => p.method ?? "—" },
-                  { key: "receipt", header: "Receipt no.", cell: (p) => p.receiptNo ?? "—" },
+                  {
+                    key: "method",
+                    header: "Method",
+                    hideOnCard: true,
+                    cell: (p) =>
+                      [p.method, p.bankName, p.receiptNo && `No. ${p.receiptNo}`]
+                        .filter(Boolean)
+                        .join(" · ") || "—",
+                  },
+                  {
+                    key: "receipts",
+                    header: "Receipts",
+                    cell: (p) =>
+                      p.receipts.length ? (
+                        <span className="inline-flex flex-wrap gap-1">
+                          {p.receipts.map((f) => (
+                            <a
+                              key={f.id}
+                              href={`/api/files/${f.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline"
+                            >
+                              {f.name}
+                            </a>
+                          ))}
+                        </span>
+                      ) : (
+                        "—"
+                      ),
+                  },
                   {
                     key: "status",
                     header: "Status",
                     cell: (p) => (
-                      <StatusTag>{p.status.charAt(0).toUpperCase() + p.status.slice(1)}</StatusTag>
+                      <span className="inline-flex flex-col items-end gap-0.5 tab:items-start">
+                        <StatusTag>{PAYMENT_STATUS_LABEL[p.status]}</StatusTag>
+                        {p.reviewNote && <span className="text-xs text-muted">{p.reviewNote}</span>}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "actions",
+                    header: "",
+                    align: "right",
+                    cell: (p) => (
+                      <PaymentActions
+                        payment={paymentRef(p, p.receipts.length)}
+                        enrolment={ref}
+                        rates={rates}
+                      />
                     ),
                   },
                 ]}
               />
+              {e.refunds.length > 0 && (
+                <>
+                  <h3 className="mt-5 mb-2 text-sm font-semibold">Refunds</h3>
+                  <StackTable
+                    caption="Refunds"
+                    rows={e.refunds}
+                    rowKey={(r) => r.id}
+                    columns={[
+                      {
+                        key: "date",
+                        header: "Refunded on",
+                        primary: true,
+                        cell: (r) => formatDay(r.refundedOn),
+                      },
+                      {
+                        key: "amount",
+                        header: "Amount",
+                        align: "right",
+                        cell: (r) => formatMoney(r.amount, r.currency),
+                      },
+                      {
+                        key: "applied",
+                        header: `Deducted (${e.currency})`,
+                        align: "right",
+                        cell: (r) => formatMoney(r.appliedAmount, e.currency),
+                      },
+                      { key: "reason", header: "Reason", cell: (r) => r.reason },
+                      { key: "by", header: "Recorded by", cell: (r) => r.recordedBy.name },
+                    ]}
+                  />
+                </>
+              )}
             </Card>
           );
         })}

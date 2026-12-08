@@ -52,6 +52,14 @@ export const FILE_OWNER_RULES: Record<string, FileOwnerRule> = {
     read: "admin",
     owner: "draft",
   },
+  /** Receipts on a payment ACL recorded or checked (FR-7.2). Students read their own from Phase 6. */
+  payment_receipt: {
+    kind: "receipt",
+    maxFiles: 3,
+    upload: "admin",
+    read: "admin",
+    owner: "required",
+  },
   /** Mock Interview case study reports (FR-12.3). */
   registration_case_study: {
     kind: "document",

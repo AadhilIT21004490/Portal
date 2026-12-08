@@ -227,6 +227,9 @@ const batchBaseSchema = z.object({
   startDate: date("start date"),
   endDate: date("end date"),
   whatsappGroupUrl: whatsappUrl,
+  firstDueDate: date("due date"),
+  secondDueDate: date("due date"),
+  finalDueDate: date("due date"),
 });
 
 const classFieldsSchema = z.object({
@@ -254,6 +257,14 @@ export function parseBatchForm(form: FormData, grouping: "batch" | "session") {
           path: ["endDate"],
           message: "The end date is before the start date",
         });
+      const dues = [v.firstDueDate, grouping === "batch" ? v.secondDueDate : null, v.finalDueDate];
+      const set = dues.filter((d): d is Date => !!d);
+      if (set.some((d, i) => i > 0 && set[i - 1]!.getTime() > d.getTime()))
+        ctx.addIssue({
+          code: "custom",
+          path: ["finalDueDate"],
+          message: "Due dates must run in order: 1st, 2nd, final",
+        });
       const c = v as typeof v & Partial<z.output<typeof classFieldsSchema>>;
       let fee: string | null = null;
       if (grouping === "batch") {
@@ -280,6 +291,10 @@ export function parseBatchForm(form: FormData, grouping: "batch" | "session") {
         startDate: v.startDate,
         endDate: v.endDate,
         whatsappGroupUrl: v.whatsappGroupUrl ?? null,
+        // Sessions are paid in one go: only the first date applies.
+        firstDueDate: v.firstDueDate,
+        secondDueDate: grouping === "batch" ? v.secondDueDate : null,
+        finalDueDate: grouping === "batch" ? v.finalDueDate : null,
         totalClasses: c.totalClasses ?? null,
         classDays: days,
         classStartTime: c.classStartTime ?? null,

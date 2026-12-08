@@ -1,4 +1,5 @@
 import "server-only";
+import { defaultDueDates } from "@/server/payments-math";
 import type { RequestContext } from "@/server/auth/guards";
 import { isUniqueViolation, prisma } from "@/server/db";
 import type { CourseRow } from "@/server/services/courses";
@@ -40,6 +41,9 @@ function toData(course: CourseRow, input: BatchInput) {
     startDate: input.startDate,
     endDate: input.endDate,
     whatsappGroupUrl: input.whatsappGroupUrl,
+    firstDueDate: input.firstDueDate,
+    secondDueDate: input.secondDueDate,
+    finalDueDate: input.finalDueDate,
     totalClasses: input.totalClasses,
     classDays: input.classDays,
     classStartTime: input.classStartTime,
@@ -81,11 +85,62 @@ export async function updateBatch(
   const batch = await getBatch(course.id, batchId);
   if (!batch) throw new BatchError("Not found");
   await assertCodeFree(course.id, input.code, batchId);
+  let updated;
   try {
-    return await ctx.db.batch.update({ where: { id: batchId }, data: toData(course, input) });
+    updated = await ctx.db.batch.update({ where: { id: batchId }, data: toData(course, input) });
   } catch (e) {
     if (isUniqueViolation(e)) throw new BatchError(`${input.code} already exists in this course`);
     throw e;
+  }
+  await followBatchDueDates(ctx, batchId, batch, updated);
+  return updated;
+}
+
+type DueDates = {
+  firstDueDate: Date | null;
+  secondDueDate: Date | null;
+  finalDueDate: Date | null;
+};
+
+const sameDay = (a: Date | null, b: Date | null) =>
+  (a?.getTime() ?? null) === (b?.getTime() ?? null);
+
+/**
+ * O-5: instalments still on the batch's old default date (or with none) move
+ * to the new default; dates ACL changed for one student stay as they are.
+ */
+async function followBatchDueDates(
+  ctx: RequestContext,
+  batchId: string,
+  before: DueDates,
+  after: DueDates,
+) {
+  if (
+    sameDay(before.firstDueDate, after.firstDueDate) &&
+    sameDay(before.secondDueDate, after.secondDueDate) &&
+    sameDay(before.finalDueDate, after.finalDueDate)
+  )
+    return;
+  const asDefaults = (b: DueDates) => ({
+    first: b.firstDueDate,
+    second: b.secondDueDate,
+    final: b.finalDueDate,
+  });
+  const enrolments = await prisma.enrolment.findMany({
+    where: { batchId, ...live, status: "active" },
+    include: { instalments: { where: live, orderBy: { number: "asc" } } },
+  });
+  for (const e of enrolments) {
+    const oldDates = defaultDueDates(e.plan, asDefaults(before));
+    const newDates = defaultDueDates(e.plan, asDefaults(after));
+    for (const [idx, i] of e.instalments.entries()) {
+      const next = newDates[idx] ?? null;
+      if (
+        (i.dueDate === null || sameDay(i.dueDate, oldDates[idx] ?? null)) &&
+        !sameDay(i.dueDate, next)
+      )
+        await ctx.db.instalment.update({ where: { id: i.id }, data: { dueDate: next } });
+    }
   }
 }
 
@@ -97,12 +152,14 @@ export async function closeBatch(ctx: RequestContext, courseId: string, batchId:
   await ctx.db.batch.update({ where: { id: batchId }, data: { status: "completed" } });
 }
 
-/**
- * Archive a batch created by mistake (NFR-5.3). Phase 3 adds a check that it
- * has no enrolments.
- */
+/** Archive a batch created by mistake (NFR-5.3); only while nobody is enrolled in it. */
 export async function archiveBatch(ctx: RequestContext, courseId: string, batchId: string) {
   const batch = await getBatch(courseId, batchId);
   if (!batch) throw new BatchError("Not found");
+  const enrolled = await prisma.enrolment.count({ where: { batchId, ...live } });
+  if (enrolled)
+    throw new BatchError(
+      `${batch.code} has ${enrolled} enrolment${enrolled === 1 ? "" : "s"}. Move them first, or close it instead.`,
+    );
   await ctx.db.batch.update({ where: { id: batchId }, data: { archivedAt: new Date() } });
 }

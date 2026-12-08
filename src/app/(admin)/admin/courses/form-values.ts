@@ -56,6 +56,9 @@ export interface BatchValues {
   fee: string;
   defaultPlan: string;
   whatsappGroupUrl: string;
+  firstDueDate: string;
+  secondDueDate: string;
+  finalDueDate: string;
 }
 
 export function newBatchValues(course: BatchCourseInfo): BatchValues {
@@ -71,5 +74,8 @@ export function newBatchValues(course: BatchCourseInfo): BatchValues {
     fee: course.defaultFee,
     defaultPlan: String(course.defaultPlan),
     whatsappGroupUrl: "",
+    firstDueDate: "",
+    secondDueDate: "",
+    finalDueDate: "",
   };
 }

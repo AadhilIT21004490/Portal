@@ -53,3 +53,12 @@ describe("applicant uploads (FR-16.6, FR-12.3)", () => {
     expect(canUpload("admin", "registration_cv")).toBe(false);
   });
 });
+
+describe("payment receipts (FR-7.2)", () => {
+  it("are uploaded by admins onto an existing payment and read by admins", () => {
+    expect(canUpload("admin", "payment_receipt")).toBe(true);
+    expect(canUpload("student", "payment_receipt")).toBe(false);
+    expect(canRead("student", "payment_receipt")).toBe(false);
+    expect(ownerRule("payment_receipt")?.owner).toBe("required");
+  });
+});

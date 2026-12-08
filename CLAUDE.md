@@ -8,7 +8,8 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Phase 1 (Auth, roles, schema core): done. Migrated on the dev Supabase project; e2e exit check passes.
 - Phase 2 (Courses, batches, dashboard tiles): done; e2e exit check passes. Launch-course details to confirm are listed in `prisma/seed-data/launch-courses.ts`.
 - Phase 3 (Registrations and students): done; e2e exit check passes on a phone viewport.
-- Next: Phase 4 (Payments).
+- Phase 4 (Payments): done; e2e exit check passes. Set `CRON_SECRET` on Vercel for the nightly reminders.
+- Next: Phase 5.
 
 ## Rules for every task
 
@@ -55,6 +56,15 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Exports go through `src/server/exports.ts` (formula-injection guard) and are audited.
 - Without `RESEND_API_KEY`, setting `EMAIL_OUTBOX_DIR` makes emails append to `outbox.jsonl`; e2e reads sign-in links from it.
 - E2E runs on one worker (shared database and rate limits). Dev-server first-compile reloads can make runs flaky; for a reliable run use a production build: `NEXT_DIST_DIR=.next-build npm run build`, then `NEXT_DIST_DIR=.next-build EMAIL_OUTBOX_DIR=test-results/outbox npx next start -p 3100`, then `E2E_BASE_URL=http://localhost:3100 npm run test:e2e`. `.next-build` leaves `npm run dev`'s `.next` alone.
+
+## Payments (Phase 4)
+
+- `src/server/services/payments.ts` is the one source of money figures: `paidByEnrolment()` (confirmed minus refunds, enrolment currency), `batchMoney()`, `paymentsOverviewLkr()`. Every view (profile, roster, batch, course, dashboard, All payments) reads from it, so totals agree.
+- Pending payments never count as paid. Confirm/reject go through `confirmPayment`/`rejectPayment`, which update only from `pending`.
+- Rates lock on confirm: triggers `payments_lock_rate` and `refunds_lock_rate` refuse changes. The only way round is `overridePaymentRate()`, which sets `acl.rate_override` inside its transaction and writes a "rate_override" audit entry with the reason (FR-7.8, NFR-5.2).
+- Batches carry default due dates; instalments follow them until edited per student (`updateDueDates`).
+- Nightly reminders: `/api/cron/reminders` (Vercel cron, Bearer `CRON_SECRET`) runs `runPaymentReminders()`; each instalment is stamped before its email so it is never sent twice.
+- Due-soon/overdue rules are `reminderFor()` and `instalmentStatus()` in `src/server/status.ts`.
 
 ## Conventions
 

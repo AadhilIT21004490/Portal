@@ -32,3 +32,32 @@ export function instalmentStatus(
   if (i.dueDate && i.dueDate.getTime() < today.getTime()) return "Overdue";
   return paid > 0n ? "Part paid" : "Due";
 }
+
+const DAY_MS = 24 * 3600_000;
+
+/** Whole days from `today` to a DATE (both UTC midnight). */
+export function daysUntil(date: Date, today: Date = colomboToday()): number {
+  return Math.round((date.getTime() - today.getTime()) / DAY_MS);
+}
+
+/**
+ * FR-17.2: which nightly reminder an instalment needs, if any. "due_soon" in
+ * the 3 days before its due date, "overdue" once it has passed; each is sent
+ * once (the sent-at stamps). Paid instalments and those with no due date get none.
+ */
+export function reminderFor(
+  i: {
+    amount: MoneyInput;
+    paid: MoneyInput;
+    dueDate: Date | null;
+    dueSoonSentAt: Date | null;
+    overdueSentAt: Date | null;
+  },
+  today: Date = colomboToday(),
+): "due_soon" | "overdue" | null {
+  if (!i.dueDate || toCents(i.paid) >= toCents(i.amount)) return null;
+  const days = daysUntil(i.dueDate, today);
+  if (days < 0) return i.overdueSentAt ? null : "overdue";
+  if (days <= 3) return i.dueSoonSentAt ? null : "due_soon";
+  return null;
+}

@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { BellRing, CalendarClock, LayoutGrid, Plus } from "lucide-react";
+import { ArrowRight, BellRing, CalendarClock, LayoutGrid, Plus } from "lucide-react";
 import { CourseTile } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
 import { requireAdmin } from "@/server/auth/guards";
 import { dashboardTiles } from "@/server/services/courses";
+import { paymentsOverviewLkr, pendingPaymentCount } from "@/server/services/payments";
 import { registrationCounts } from "@/server/services/registrations";
+import { formatAmount } from "@/lib/money";
 
 export const metadata = { title: "Dashboard" };
 
@@ -22,7 +24,31 @@ function Empty({ icon: Icon, text }: { icon: typeof LayoutGrid; text: string }) 
 /** Dashboard (FR-2.x): course tiles from Phase 2; payments, finance and alerts in phases 4, 7 and 8. */
 export default async function AdminDashboard() {
   await requireAdmin();
-  const [tiles, regCounts] = await Promise.all([dashboardTiles(), registrationCounts()]);
+  const [tiles, regCounts, pay, pending] = await Promise.all([
+    dashboardTiles(),
+    registrationCounts(),
+    paymentsOverviewLkr(),
+    pendingPaymentCount(),
+  ]);
+  const overdue = tiles.reduce((n, t) => n + t.overdueCount, 0);
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const alerts = [
+    regCounts.new && {
+      href: "/admin/registrations",
+      text: `${plural(regCounts.new, "new registration")} to review`,
+      tone: "bg-primary-50 text-primary-800 hover:bg-primary-100",
+    },
+    pending && {
+      href: "/admin/payments?status=pending",
+      text: `${plural(pending, "payment upload")} awaiting check`,
+      tone: "bg-accent-100 text-accent-800 hover:bg-accent-200",
+    },
+    overdue && {
+      href: "/admin/payments",
+      text: `${plural(overdue, "student")} with an overdue instalment`,
+      tone: "bg-danger-50 text-danger hover:bg-danger-50/70",
+    },
+  ].filter((x): x is { href: string; text: string; tone: string } => !!x);
   return (
     <>
       <PageHeader
@@ -63,8 +89,35 @@ export default async function AdminDashboard() {
       </section>
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <Card>
-          <CardTitle>Payments overview</CardTitle>
-          <Empty icon={LayoutGrid} text="Total fee, paid and outstanding in LKR (Phase 4)." />
+          <div className="flex items-center justify-between">
+            <CardTitle>Payments overview</CardTitle>
+            <Link
+              href="/admin/payments"
+              className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+            >
+              All payments <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          </div>
+          <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
+            {(
+              [
+                ["Total fee", pay.fee, ""],
+                ["Paid", pay.paid, "text-success"],
+                ["Outstanding", pay.outstanding, "text-danger"],
+              ] as const
+            ).map(([k, v, tone]) => (
+              <div key={k} className="rounded-xl bg-page px-3 py-2">
+                <dt className="text-xs text-muted">{k} (LKR)</dt>
+                <dd className={`font-semibold tabular-nums ${tone}`}>{formatAmount(v)}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-xs text-muted">
+            Active students, all courses. Paid uses each payment&rsquo;s locked rate, less refunds.
+            {pay.estimated && " Fees and outstanding in other currencies use today's rate."}
+            {pay.missingRates.length > 0 &&
+              ` No rate in Settings for ${pay.missingRates.join(", ")}: those courses are left out.`}
+          </p>
         </Card>
         <Card>
           <CardTitle>Finance</CardTitle>
@@ -75,26 +128,25 @@ export default async function AdminDashboard() {
         </Card>
         <Card>
           <CardTitle>Alerts</CardTitle>
-          {regCounts.new > 0 ? (
+          {alerts.length ? (
             <ul className="mt-3 grid gap-2 text-sm">
-              <li>
-                <Link
-                  href="/admin/registrations"
-                  className="flex items-center justify-between gap-3 rounded-xl bg-primary-50 px-4 py-3 font-medium text-primary-800 hover:bg-primary-100"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <BellRing className="size-4" aria-hidden />
-                    {regCounts.new} new registration{regCounts.new === 1 ? "" : "s"} to review
-                  </span>
-                  <span aria-hidden>→</span>
-                </Link>
-              </li>
+              {alerts.map((al) => (
+                <li key={al.href}>
+                  <Link
+                    href={al.href}
+                    className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 font-medium ${al.tone}`}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <BellRing className="size-4" aria-hidden />
+                      {al.text}
+                    </span>
+                    <span aria-hidden>→</span>
+                  </Link>
+                </li>
+              ))}
             </ul>
           ) : (
-            <Empty
-              icon={BellRing}
-              text="Nothing needs you now. New registrations show here; uploads and overdue instalments follow in later phases."
-            />
+            <Empty icon={BellRing} text="Nothing needs you now." />
           )}
         </Card>
         <Card>

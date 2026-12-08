@@ -73,6 +73,7 @@ model User {
   filesUploaded        File[]         @relation("FileUploader")
   student              Student?
   paymentsConfirmed    Payment[]      @relation("PaymentConfirmer")
+  refundsRecorded      Refund[]       @relation("RefundRecorder")
   registrationsDecided Registration[] @relation("RegistrationDecider")
 
   @@map("users")
@@ -285,6 +286,11 @@ model Batch {
   fee              Decimal?    @db.Decimal(14, 2)
   defaultPlan      Int?        @map("default_plan")
   whatsappGroupUrl String?     @map("whatsapp_group_url")
+  /// Default instalment due dates for new enrolments (O-5): 1st, 2nd, final.
+  /// Plan 1 uses the first; plan 2 the first and final. Sessions use the first.
+  firstDueDate     DateTime?   @map("first_due_date") @db.Date
+  secondDueDate    DateTime?   @map("second_due_date") @db.Date
+  finalDueDate     DateTime?   @map("final_due_date") @db.Date
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   archivedAt       DateTime?   @map("archived_at") @db.Timestamptz(3)
@@ -423,6 +429,7 @@ model Enrolment {
   batch       Batch        @relation(fields: [batchId], references: [id])
   instalments Instalment[]
   payments    Payment[]
+  refunds     Refund[]
 
   @@index([batchId])
   @@index([studentId])
@@ -431,16 +438,19 @@ model Enrolment {
 
 /// One instalment of an enrolment's plan (FR-7.1). Amounts add up to fee minus discount.
 model Instalment {
-  id          String    @id @default(uuid()) @db.Uuid
-  enrolmentId String    @map("enrolment_id") @db.Uuid
-  number      Int
-  label       String
-  amount      Decimal   @db.Decimal(14, 2)
+  id            String    @id @default(uuid()) @db.Uuid
+  enrolmentId   String    @map("enrolment_id") @db.Uuid
+  number        Int
+  label         String
+  amount        Decimal   @db.Decimal(14, 2)
   /// Calendar date (DATE); null until set (O-5: default from the batch, editable per student).
-  dueDate     DateTime? @map("due_date") @db.Date
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
+  dueDate       DateTime? @map("due_date") @db.Date
+  /// Nightly reminders sent (FR-17.2), so each goes out once per due date.
+  dueSoonSentAt DateTime? @map("due_soon_sent_at") @db.Timestamptz(3)
+  overdueSentAt DateTime? @map("overdue_sent_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(3)
 
   enrolment Enrolment @relation(fields: [enrolmentId], references: [id])
 
@@ -480,4 +490,33 @@ model Payment {
   @@index([enrolmentId])
   @@index([status, paidOn])
   @@map("payments")
+}
+
+/**
+ * Money paid back to a student (FR-4.5). Deducted from the enrolment's paid
+ * total and from income. Rate and LKR value are locked like a payment's.
+ */
+model Refund {
+  id            String    @id @default(uuid()) @db.Uuid
+  enrolmentId   String    @map("enrolment_id") @db.Uuid
+  amount        Decimal   @db.Decimal(14, 2)
+  currency      String    @db.VarChar(3)
+  rateToLkr     Decimal   @map("rate_to_lkr") @db.Decimal(14, 6)
+  amountLkr     Decimal   @map("amount_lkr") @db.Decimal(14, 2)
+  /// The amount in the enrolment's currency, deducted from its paid total.
+  appliedAmount Decimal   @map("applied_amount") @db.Decimal(14, 2)
+  refundedOn    DateTime  @map("refunded_on") @db.Date
+  method        String?
+  reason        String
+  recordedById  String    @map("recorded_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  enrolment  Enrolment @relation(fields: [enrolmentId], references: [id])
+  recordedBy User      @relation("RefundRecorder", fields: [recordedById], references: [id])
+
+  @@index([enrolmentId])
+  @@index([refundedOn])
+  @@map("refunds")
 }

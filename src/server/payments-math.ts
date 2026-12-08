@@ -114,3 +114,28 @@ export function paymentSlots<T>(instalments: T[]): [T | undefined, T | undefined
     n > 1 ? instalments[n - 1] : undefined,
   ];
 }
+
+/**
+ * O-5: an enrolment's instalment due dates default from its batch. Plan 1 uses
+ * the first date, plan 2 the first and final, plan 3 all three (the same
+ * columns as FR-4.1).
+ */
+export function defaultDueDates(
+  plan: number,
+  batch: { first: Date | null; second: Date | null; final: Date | null },
+): (Date | null)[] {
+  if (plan === 1) return [batch.first];
+  if (plan === 2) return [batch.first, batch.final];
+  return [batch.first, batch.second, batch.final];
+}
+
+/** Paid towards a fee: confirmed payments minus refunds, in the enrolment currency (FR-4.5, FR-7.7). */
+export function netPaid(confirmed: MoneyInput, refunded: MoneyInput): string {
+  return subtractMoney(confirmed, refunded);
+}
+
+/** A balance never shows below zero; anything paid beyond the fee is "overpaid". */
+export function balanceOf(net: MoneyInput, paid: MoneyInput) {
+  const diff = toCents(net) - toCents(paid);
+  return { balance: fromCents(diff > 0n ? diff : 0n), overpaid: fromCents(diff < 0n ? -diff : 0n) };
+}

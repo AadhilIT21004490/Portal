@@ -1,20 +1,17 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { StackTable, StatusTag, WhatsAppLink, type StackColumn } from "@/components/kit";
-import { formatAmount, formatMoney, toCents } from "@/lib/money";
+import { formatAmount, toCents } from "@/lib/money";
 import { paymentSlots } from "@/server/payments-math";
+import { paymentReminderText } from "@/server/reminder-text";
 import { batchStudents, type BatchStudentRow } from "@/server/services/students";
 import type { getBatch } from "@/server/services/batches";
 import { RosterToolbar, type RosterCourseInfo } from "./roster-toolbar";
 
 type LoadedBatch = NonNullable<Awaited<ReturnType<typeof getBatch>>>;
 
-/** Prefilled WhatsApp reminder (FR-4.1, FR-18.2). */
 function reminderText(r: BatchStudentRow, course: string, batch: string) {
-  const first = r.name.split(" ")[0];
-  return toCents(r.balance) > 0n
-    ? `Hi ${first}, this is ACL Academy. A friendly reminder that your balance of ${formatMoney(r.balance, r.currency)} for ${course} (${batch}) is due. Thank you!`
-    : `Hi ${first}, this is ACL Academy about ${course} (${batch}).`;
+  return paymentReminderText({ ...r, course, batch });
 }
 
 /**

@@ -104,19 +104,21 @@ export async function archiveCourseByCode(code: string) {
 }
 
 /** A throwaway class course with one upcoming batch, open for registration. */
-export async function createTestCourse() {
+export async function createTestCourse(opts: { currency?: string; fee?: string } = {}) {
+  const currency = opts.currency ?? "LKR";
+  const fee = opts.fee ?? "90000";
   const code = `E3-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
   const courseId = randomUUID();
   const batchId = randomUUID();
   await pool.query(
     `INSERT INTO courses (id, name, code, currency, default_fee, default_plan, plans_allowed, grouping, type, colour, updated_at)
-     VALUES ($1, $2, $3, 'LKR', 90000, 2, ARRAY[1,2,3], 'batch', 'standard', 'navy', now())`,
-    [courseId, `E2E Course ${code}`, code],
+     VALUES ($1, $2, $3, $4, $5, 2, ARRAY[1,2,3], 'batch', 'standard', 'navy', now())`,
+    [courseId, `E2E Course ${code}`, code, currency, fee],
   );
   await pool.query(
     `INSERT INTO batches (id, course_id, code, status, fee, default_plan, updated_at)
-     VALUES ($1, $2, 'B1', 'upcoming', 90000, 2, now())`,
-    [batchId, courseId],
+     VALUES ($1, $2, 'B1', 'upcoming', $3, 2, now())`,
+    [batchId, courseId, fee],
   );
   return { courseId, batchId, code, batchCode: "B1" };
 }
@@ -174,5 +176,89 @@ export async function gotoStable(page: Page, url: string) {
     if (!String(e).includes("ERR_ABORTED")) throw e;
     await page.waitForTimeout(1000);
     await page.goto(url);
+  }
+}
+
+/** A student enrolled in a batch on the 2-payment plan (50/50), with no payments. */
+export async function createTestEnrolment(batchId: string, currency: string, fee: string) {
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const userId = randomUUID();
+  const studentId = randomUUID();
+  const enrolmentId = randomUUID();
+  const email = `e2e-student-${stamp}@example.test`;
+  const name = `Kamal Test ${stamp.slice(-5)}`;
+  await pool.query(
+    `INSERT INTO users (id, email, name, role, updated_at) VALUES ($1, $2, $3, 'student', now())`,
+    [userId, email, name],
+  );
+  await pool.query(
+    `INSERT INTO students (id, user_id, full_name, email, whatsapp, updated_at)
+     VALUES ($1, $2, $3, $4, '+94 77 765 4321', now())`,
+    [studentId, userId, name, email],
+  );
+  await pool.query(
+    `INSERT INTO enrolments (id, student_id, batch_id, fee, currency, plan, updated_at)
+     VALUES ($1, $2, $3, $4, $5, 2, now())`,
+    [enrolmentId, studentId, batchId, fee, currency],
+  );
+  const half = (Number(fee) / 2).toFixed(2);
+  for (const [n, label] of [
+    [1, "1st payment (advance)"],
+    [2, "Final payment"],
+  ] as const)
+    await pool.query(
+      `INSERT INTO instalments (id, enrolment_id, number, label, amount, updated_at)
+       VALUES ($1, $2, $3, $4, $5, now())`,
+      [randomUUID(), enrolmentId, n, label, half],
+    );
+  return { userId, studentId, enrolmentId, email, name };
+}
+
+/** A suggested rate in Settings, effective today. Returns its id so the test can archive it. */
+export async function setTestRate(currency: string, rate: string) {
+  const id = randomUUID();
+  await pool.query(
+    `INSERT INTO exchange_rates (id, currency, rate_to_lkr, effective_from, updated_at)
+     VALUES ($1, $2, $3, CURRENT_DATE, now())`,
+    [id, currency, rate],
+  );
+  return id;
+}
+
+export async function archiveRates(ids: string[]) {
+  await pool.query(
+    `UPDATE exchange_rates SET archived_at = now(), updated_at = now() WHERE id = ANY($1)`,
+    [ids],
+  );
+}
+
+/** A student's own upload, as Phase 6 will create it: pending, not yet counted. */
+export async function createPendingUpload(
+  enrolmentId: string,
+  amount: string,
+  currency: string,
+  rate: string,
+) {
+  const id = randomUUID();
+  const lkr = (Number(amount) * Number(rate)).toFixed(2);
+  await pool.query(
+    `INSERT INTO payments (id, enrolment_id, instalment_no, amount, currency, rate_to_lkr, amount_lkr,
+       applied_amount, paid_on, method, status, source, updated_at)
+     VALUES ($1, $2, 2, $3, $4, $5, $6, $3, CURRENT_DATE, 'Bank transfer', 'pending', 'student', now())`,
+    [id, enrolmentId, amount, currency, rate, lkr],
+  );
+  return id;
+}
+
+/** Try to change a confirmed payment's rate straight in the database; returns the error message, if any. */
+export async function tryChangeLockedRate(enrolmentId: string, rate: string) {
+  try {
+    await pool.query(
+      `UPDATE payments SET rate_to_lkr = $2 WHERE enrolment_id = $1 AND status = 'confirmed'`,
+      [enrolmentId, rate],
+    );
+    return null;
+  } catch (e) {
+    return (e as Error).message;
   }
 }

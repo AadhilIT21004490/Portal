@@ -46,6 +46,12 @@ const uuid = z.uuid();
 
 /** For owner types with owner "required": does the owning record exist? */
 const OWNER_EXISTS: Record<string, (id: string) => Promise<boolean>> = {
+  payment_receipt: async (id) =>
+    uuid.safeParse(id).success &&
+    !!(await prisma.payment.findFirst({
+      where: { id, archivedAt: null, enrolment: { archivedAt: null } },
+      select: { id: true },
+    })),
   syllabus_material: async (id) =>
     uuid.safeParse(id).success &&
     !!(await prisma.syllabusItem.findFirst({
