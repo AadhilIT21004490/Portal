@@ -93,6 +93,68 @@ export const FILE_OWNER_RULES: Record<string, FileOwnerRule> = {
     read: "related",
     owner: "draft",
   },
+  /**
+   * Interview files of one mock: the brief and the interviewer's questions
+   * (FR-10.3). Admin-only: the questions must not reach the candidate.
+   */
+  mock_file: {
+    kind: "material",
+    maxFiles: 10,
+    upload: "admin",
+    read: "admin",
+    owner: "required",
+  },
+  /** The report of one mock (FR-10.4). Uploading it marks the report Sent; the candidate downloads it. */
+  mock_report: {
+    kind: "document",
+    maxFiles: 1,
+    upload: "admin",
+    read: "related",
+    owner: "required",
+  },
+  /** Study materials for one candidate, owned by their enrolment (FR-10.5). */
+  candidate_material: {
+    kind: "material",
+    maxFiles: 10,
+    upload: "admin",
+    read: "related",
+    owner: "required",
+  },
+  /** Question paper and brief of a module assessment (FR-11.1). Students of the batch read them. */
+  assessment_paper: {
+    kind: "material",
+    maxFiles: 10,
+    upload: "admin",
+    read: "related",
+    owner: "required",
+  },
+  /**
+   * Work a student attaches before submitting (FR-15.9), under a browser draft
+   * key; on submit it moves to submission_file on the new version.
+   */
+  submission_draft: {
+    kind: "material",
+    maxFiles: 10,
+    upload: "student",
+    read: "related",
+    owner: "draft",
+  },
+  /** Files of one submitted version (FR-11.2). ACL uploads here for work received by email or WhatsApp (FR-11.3). */
+  submission_file: {
+    kind: "material",
+    maxFiles: 10,
+    upload: "admin",
+    read: "related",
+    owner: "required",
+  },
+  /** The marked script ACL attaches to a marked version (FR-11.3). */
+  marked_script: {
+    kind: "material",
+    maxFiles: 3,
+    upload: "admin",
+    read: "related",
+    owner: "required",
+  },
   /** Mock Interview case study reports (FR-12.3). */
   registration_case_study: {
     kind: "document",

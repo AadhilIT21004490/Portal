@@ -12,6 +12,7 @@ import {
   storageKeyFor,
 } from "@/server/files-policy";
 import { hitRateLimit } from "@/server/rate-limit";
+import { reportUploaded } from "@/server/services/mocks";
 import { objectSize, presignGet, presignPut } from "@/server/storage/s3";
 
 /** Browser-direct uploads with presigned URLs (NFR-1.5, NFR-2.3). */
@@ -67,6 +68,50 @@ const OWNER_EXISTS: Record<string, (id: string) => Promise<boolean>> = {
       where: { id, archivedAt: null, course: { archivedAt: null } },
       select: { id: true },
     })),
+  mock_file: (id) => liveMock(id),
+  mock_report: (id) => liveMock(id),
+  candidate_material: async (id) =>
+    uuid.safeParse(id).success &&
+    !!(await prisma.enrolment.findFirst({
+      where: { id, archivedAt: null, batch: { archivedAt: null } },
+      select: { id: true },
+    })),
+  assessment_paper: async (id) =>
+    uuid.safeParse(id).success &&
+    !!(await prisma.assessment.findFirst({
+      where: { id, archivedAt: null, batch: { archivedAt: null } },
+      select: { id: true },
+    })),
+  submission_file: (id) => liveSubmission(id),
+  marked_script: (id) => liveSubmission(id),
+};
+
+async function liveMock(id: string) {
+  return (
+    uuid.safeParse(id).success &&
+    !!(await prisma.mock.findFirst({
+      where: { id, archivedAt: null, enrolment: { archivedAt: null } },
+      select: { id: true },
+    }))
+  );
+}
+
+async function liveSubmission(id: string) {
+  return (
+    uuid.safeParse(id).success &&
+    !!(await prisma.submission.findFirst({
+      where: { id, archivedAt: null, assessment: { archivedAt: null } },
+      select: { id: true },
+    }))
+  );
+}
+
+/** Work that follows a finished upload: a mock report marks the report Sent (FR-10.4). */
+const AFTER_READY: Record<
+  string,
+  (ctx: RequestContext, file: { id: string; ownerId: string | null }) => Promise<void>
+> = {
+  mock_report: (ctx, f) => reportUploaded(ctx, f.ownerId!, f.id),
 };
 
 export async function startUpload(ctx: RequestContext, input: z.infer<typeof presignInputSchema>) {
@@ -139,6 +184,7 @@ export async function finishUpload(ctx: RequestContext, fileId: string) {
   if (size === null || size !== file.size)
     throw new UploadRejected("The file did not finish uploading");
   const ready = await ctx.db.file.update({ where: { id: fileId }, data: { status: "ready" } });
+  await AFTER_READY[ready.ownerType]?.(ctx, ready);
   return {
     id: ready.id,
     name: ready.name,
@@ -202,6 +248,36 @@ const STUDENT_CAN_READ: Record<
       },
       select: { id: true },
     })),
+  mock_report: async (userId, f) =>
+    !!f.ownerId &&
+    !!(await prisma.mock.findFirst({
+      where: {
+        id: f.ownerId,
+        archivedAt: null,
+        reportSentAt: { not: null },
+        enrolment: activeEnrolment(userId),
+      },
+      select: { id: true },
+    })),
+  candidate_material: async (userId, f) =>
+    !!f.ownerId &&
+    !!(await prisma.enrolment.findFirst({
+      where: { id: f.ownerId, ...activeEnrolment(userId) },
+      select: { id: true },
+    })),
+  assessment_paper: async (userId, f) =>
+    !!f.ownerId &&
+    !!(await prisma.assessment.findFirst({
+      where: {
+        id: f.ownerId,
+        archivedAt: null,
+        batch: { archivedAt: null, enrolments: { some: activeEnrolment(userId) } },
+      },
+      select: { id: true },
+    })),
+  submission_draft: async (userId, f) => f.uploadedById === userId,
+  submission_file: (userId, f) => ownSubmission(userId, f.ownerId),
+  marked_script: (userId, f) => ownSubmission(userId, f.ownerId),
   notice_attachment: async (userId, f) => {
     if (!f.ownerId) return false;
     const notice = await prisma.notice.findFirst({
@@ -221,6 +297,16 @@ const STUDENT_CAN_READ: Record<
     }));
   },
 };
+
+async function ownSubmission(userId: string, submissionId: string | null) {
+  return (
+    !!submissionId &&
+    !!(await prisma.submission.findFirst({
+      where: { id: submissionId, archivedAt: null, enrolment: activeEnrolment(userId) },
+      select: { id: true },
+    }))
+  );
+}
 
 /** Whether this user may open the file (pure role rule, then the record check for students). */
 export async function mayReadFile(

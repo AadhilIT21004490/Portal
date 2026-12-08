@@ -1,7 +1,7 @@
 import * as React from "react";
 import { CalendarClock, UserRound } from "lucide-react";
 import { ACL_TIME_ZONE, formatDateTime } from "@/lib/dates";
-import { StatusTag } from "./status-tag";
+import { StatusTag, statusTone } from "./status-tag";
 
 export type MockStatus = "Scheduled" | "Completed" | "Cancelled" | "No-show";
 export type ReportStatus = "Sent" | "Pending" | "Overdue";
@@ -37,7 +37,11 @@ export function MockCard({
         <h3 className="text-base font-semibold text-primary">Mock {number}</h3>
         <div className="flex gap-1.5">
           <StatusTag>{status}</StatusTag>
-          {reportStatus && <StatusTag>{`Report ${reportStatus.toLowerCase()}`}</StatusTag>}
+          {reportStatus && (
+            <StatusTag
+              tone={statusTone(reportStatus)}
+            >{`Report ${reportStatus.toLowerCase()}`}</StatusTag>
+          )}
         </div>
       </header>
       <dl className="grid gap-1.5 text-sm">

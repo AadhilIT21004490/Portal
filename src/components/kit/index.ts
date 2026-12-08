@@ -20,3 +20,4 @@ export * from "./confirm-dialog";
 export { Toaster, toast } from "@/components/ui/toaster";
 export * from "./pager";
 export * from "./copy-button";
+export * from "./score-progress";

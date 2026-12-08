@@ -11,7 +11,8 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Phase 4 (Payments): done; e2e exit check passes. Set `CRON_SECRET` on Vercel for the nightly reminders.
 - Phase 5 (Classes, materials, notices): done; e2e exit check passes.
 - Phase 6 (Student portal): done; e2e exit check passes on a 360 px phone, plus student-isolation tests.
-- Next: Phase 7 (Mock Interview Program and assessments).
+- Phase 7 (Mock Interview Program and assessments): done; e2e exit check passes, plus an assessments test on a 360 px phone.
+- Next: Phase 8 (Finance).
 
 ## Rules for every task
 
@@ -85,6 +86,16 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - File read rule "related" (`src/server/files-policy.ts`): admins always; students only after `STUDENT_CAN_READ` in `src/server/services/files.ts` confirms the record is theirs (own payment, a class of their active batch, their course syllabus, a notice that reaches them). New student-visible owner types need a rule there.
 - Pay & upload: receipts upload as `student_receipt_draft` under a browser draft key (rate-limited per student); `submitStudentPayment()` checks ownership, creates a pending payment, moves the receipts to `payment_receipt` and notifies admins.
 - Another student's ids behave like missing ones (404 or "not found"), never "forbidden".
+
+## Mock interviews and assessments (Phase 7)
+
+- Mocks (`mocks`, `mock_scores`) belong to an enrolment; number 1 to 3 and at most `enrolments.mock_package`. Book and edit through `saveMock()` in `src/server/services/mocks.ts`. Report Sent/Pending/Overdue is `mockReportStatus()` in `src/server/status.ts` (Overdue after 3 Sri Lanka days).
+- Uploading a `mock_report` file marks the report Sent: `AFTER_READY` in `src/server/services/files.ts` calls `reportUploaded()`, which replaces any earlier report and notifies and emails the candidate. Removing the report clears `report_sent_at`.
+- Candidates see the report, and the score sheet only when it is shared (`published`) and the report is sent. `mock_file` (brief, questions) and mock notes are for ACL only.
+- Assessments: six per batch of a course with `has_assessments`. They are created with the batch, lazily on the Assessments page (`ensureAssessments()`), and by a backfill migration for older batches. Status and late flag are `assessmentStatus()` and `isLateSubmission()` in `status.ts`.
+- Submissions keep every version. Students submit `submission_draft` files under a draft key (as with receipts), which then move to `submission_file`. ACL adds work received by email or WhatsApp as a new version (`addReceivedWork()` through `<FileUploader resolveOwnerId>`). Once a version is marked, no new version is accepted, and only the newest version can be marked.
+- Plain data for the client components is built in `courses/mock-views.ts` and `courses/assessment-views.ts`. `StackTable` renders both the table and the phone cards, so e2e tests pick `.first()` for file inputs inside it.
+- The dashboard's "Coming up" list is built by `comingUp()` in `src/server/services/dashboard.ts`. The alerts come from `mockReportAlerts()` and `submissionsToMark()`.
 
 ## Conventions
 

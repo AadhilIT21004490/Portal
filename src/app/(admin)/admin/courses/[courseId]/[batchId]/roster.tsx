@@ -1,10 +1,19 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
-import { StackTable, StatusTag, WhatsAppLink, type StackColumn } from "@/components/kit";
+import {
+  StackTable,
+  StatusTag,
+  statusTone,
+  WhatsAppLink,
+  type StackColumn,
+} from "@/components/kit";
 import { formatAmount, toCents } from "@/lib/money";
 import { paymentSlots } from "@/server/payments-math";
 import { paymentReminderText } from "@/server/reminder-text";
 import { batchStudents, type BatchStudentRow } from "@/server/services/students";
+import { mocksOfEnrolments } from "@/server/services/mocks";
+import { formatDate } from "@/lib/dates";
+import { MOCK_STATUS_LABEL } from "@/lib/mocks";
 import type { getBatch } from "@/server/services/batches";
 import { RosterToolbar, type RosterCourseInfo } from "./roster-toolbar";
 
@@ -22,6 +31,7 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
   const { course } = batch;
   const mock = course.type === "mock_interview";
   const { rows, totals } = await batchStudents(batch.id);
+  const mocks = mock ? await mocksOfEnrolments(rows.map((r) => r.enrolmentId)) : null;
   const cur = course.currency;
   const people = mock ? "candidates" : "students";
   const base = `/admin/courses/${course.id}/${batch.id}`;
@@ -46,6 +56,27 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
           cell: (r) =>
             r.mockPackage ? `${r.mockPackage} mock${r.mockPackage === 1 ? "" : "s"}` : "—",
         },
+        // FR-10.2: Mock 1/2/3 dates with the report status (or mock status before a report is due).
+        ...[1, 2, 3].map((n) => ({
+          key: `m${n}`,
+          header: `Mock ${n}`,
+          cell: (r: BatchStudentRow) => {
+            if ((r.mockPackage ?? 0) < n) return <span className="text-muted">—</span>;
+            const m = mocks?.get(r.enrolmentId)?.find((x) => x.number === n);
+            if (!m) return <span className="text-muted">Not booked</span>;
+            const tag = m.reportStatus
+              ? `Report ${m.reportStatus.toLowerCase()}`
+              : MOCK_STATUS_LABEL[m.status];
+            return (
+              <span className="inline-flex flex-col gap-1 tab:items-start">
+                <span>{m.startsAt ? formatDate(m.startsAt) : "Date not set"}</span>
+                <StatusTag tone={statusTone(m.reportStatus ?? MOCK_STATUS_LABEL[m.status])}>
+                  {tag}
+                </StatusTag>
+              </span>
+            );
+          },
+        })),
       ]
     : [1, 2, 3].map((n) => ({
         key: `i${n}`,

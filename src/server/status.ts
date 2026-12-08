@@ -75,3 +75,46 @@ export function classStatus(startsAt: Date | null, now: Date = new Date()): Clas
   if (day === today) return "today";
   return day < today ? "done" : "upcoming";
 }
+
+export type MockReportStatus = "Sent" | "Pending" | "Overdue";
+
+/** Days after which an unsent mock report is overdue (FR-10.4). */
+export const REPORT_DAYS = 3;
+
+/**
+ * FR-10.4: "Sent" once the report is uploaded. Otherwise, after the mock has
+ * taken place, "Pending" for up to 3 Sri Lanka days and "Overdue" after that.
+ * Mocks still ahead, without a date, cancelled or missed (no-show) need no report.
+ */
+export function mockReportStatus(
+  m: { startsAt: Date | null; status: string; reportSentAt: Date | null },
+  now: Date = new Date(),
+): MockReportStatus | null {
+  if (m.reportSentAt) return "Sent";
+  if (!m.startsAt || m.status === "cancelled" || m.status === "no_show") return null;
+  if (m.startsAt.getTime() > now.getTime()) return null;
+  const daysSince = -daysUntil(colomboToday(m.startsAt), colomboToday(now));
+  return daysSince > REPORT_DAYS ? "Overdue" : "Pending";
+}
+
+export type AssessmentStatus = "Not submitted" | "Submitted" | "Marked" | "Overdue";
+
+/** FR-11.2: work is late when it arrives after the due date's Sri Lanka day. */
+export function isLateSubmission(submittedAt: Date, dueDate: Date | null): boolean {
+  return !!dueDate && colomboToday(submittedAt).getTime() > dueDate.getTime();
+}
+
+/**
+ * FR-11.2: "Marked" once a version is marked, "Submitted" when a version is in,
+ * "Overdue" when nothing is in and the due date has passed, else "Not submitted".
+ */
+export function assessmentStatus(
+  dueDate: Date | null,
+  versions: { markedAt: Date | null }[],
+  today: Date = colomboToday(),
+): AssessmentStatus {
+  if (versions.some((v) => v.markedAt)) return "Marked";
+  if (versions.length) return "Submitted";
+  if (dueDate && dueDate.getTime() < today.getTime()) return "Overdue";
+  return "Not submitted";
+}

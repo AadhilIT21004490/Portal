@@ -5,6 +5,8 @@ import { listClasses } from "@/server/services/classes";
 import { NOTICE_ATTACHMENT } from "@/server/services/notices";
 import { studentProfile } from "@/server/services/students";
 import { classStatus } from "@/server/status";
+import { enrolmentAssessments } from "@/server/services/assessments";
+import { CANDIDATE_MATERIAL, filesByOwner, mocksOfEnrolments } from "@/server/services/mocks";
 
 /**
  * The student portal's data (FR-15.1 to FR-15.6, FR-4.7). Money comes from
@@ -103,6 +105,36 @@ async function classesOf(batchId: string, totalClasses: number | null, now: Date
 export async function portalData(studentId: string, now = new Date()) {
   const profile = await studentProfile(studentId);
   if (!profile) return null;
+  // FR-15.8: active candidates' mocks and study materials. Interview files and
+  // ACL's notes stay out; the report and a shared score sheet appear once sent.
+  const mockIds = profile.enrolments
+    .filter((e) => e.status === "active" && e.batch.course.type === "mock_interview")
+    .map((e) => e.id);
+  const [mocksBy, materialsBy] = await Promise.all([
+    mocksOfEnrolments(mockIds, now),
+    filesByOwner(CANDIDATE_MATERIAL, mockIds),
+  ]);
+  const mocksFor = (enrolmentId: string, bought: number | null) =>
+    Array.from({ length: Math.min(3, bought ?? 0) }, (_, i) => {
+      const m = mocksBy.get(enrolmentId)?.find((x) => x.number === i + 1);
+      const sent = !!m?.reportSentAt;
+      return {
+        number: i + 1,
+        mock: m
+          ? {
+              id: m.id,
+              kind: m.kind,
+              interviewer: m.interviewer,
+              startsAt: m.startsAt,
+              teamsLink: m.teamsLink,
+              status: m.status,
+              state: classStatus(m.startsAt, now),
+              report: sent ? m.report : null,
+              score: sent && m.score?.published ? m.score : null,
+            }
+          : null,
+      };
+    });
   const enrolments = await Promise.all(
     profile.enrolments.map(async (e) => {
       const course = e.batch.course;
@@ -160,6 +192,16 @@ export async function portalData(studentId: string, now = new Date()) {
           reason: r.reason,
         })),
         classes,
+        mocks: mockIds.includes(e.id) ? mocksFor(e.id, e.mockPackage) : null,
+        materials: mockIds.includes(e.id) ? (materialsBy.get(e.id) ?? []) : null,
+        // FR-15.9: the six module assessments, for active students of a course with them.
+        assessments:
+          e.status === "active" && course.hasAssessments && isClassCourse
+            ? await enrolmentAssessments(
+                { id: e.id, batchId: e.batchId, userId: profile.userId },
+                now,
+              )
+            : null,
       };
     }),
   );
@@ -167,14 +209,37 @@ export async function portalData(studentId: string, now = new Date()) {
     .filter((e) => e.status === "active")
     .map((e) => ({ courseId: e.course.id, batchId: e.batch.id }));
   const notices = await noticesForStudent(active);
+  // FR-15.1: the next class or mock across every active enrolment.
   const nextUp =
     enrolments
-      .flatMap((e) =>
-        e.classes?.next
-          ? [{ enrolmentId: e.id, course: e.course.name, batch: e.batch.code, cls: e.classes.next }]
-          : [],
-      )
-      .sort((a, b) => a.cls.startsAt!.getTime() - b.cls.startsAt!.getTime())[0] ?? null;
+      .flatMap((e): NextUp[] => {
+        const base = { enrolmentId: e.id, course: e.course.name, batch: e.batch.code };
+        const items: NextUp[] = [];
+        const c = e.classes?.next;
+        if (c)
+          items.push({
+            ...base,
+            kind: "class",
+            title: `Class ${String(c.number).padStart(2, "0")}${c.topic ? `: ${c.topic}` : ""}`,
+            startsAt: c.startsAt!,
+            today: c.state === "today",
+            link: c.meetingLink,
+          });
+        for (const slot of e.mocks ?? []) {
+          const m = slot.mock;
+          if (!m?.startsAt || m.status !== "scheduled" || m.state === "done") continue;
+          items.push({
+            ...base,
+            kind: "mock",
+            title: `Mock ${slot.number}${m.kind ? `: ${m.kind}` : ""}`,
+            startsAt: m.startsAt,
+            today: m.state === "today",
+            link: m.teamsLink,
+          });
+        }
+        return items;
+      })
+      .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0] ?? null;
   return {
     student: {
       id: profile.id,
@@ -192,5 +257,34 @@ export async function portalData(studentId: string, now = new Date()) {
   };
 }
 
+export interface NextUp {
+  enrolmentId: string;
+  course: string;
+  batch: string;
+  kind: "class" | "mock";
+  title: string;
+  startsAt: Date;
+  today: boolean;
+  link: string | null;
+}
+
 export type PortalData = NonNullable<Awaited<ReturnType<typeof portalData>>>;
 export type PortalEnrolment = PortalData["enrolments"][number];
+
+/** Which course-specific portal tabs a student user has (FR-15.2, FR-15.8, FR-15.9). */
+export async function portalSections(userId: string) {
+  const rows = await prisma.enrolment.findMany({
+    where: { status: "active", ...live, student: { userId, ...live }, batch: live },
+    select: {
+      batch: {
+        select: { course: { select: { grouping: true, type: true, hasAssessments: true } } },
+      },
+    },
+  });
+  const courses = rows.map((r) => r.batch.course);
+  return {
+    classes: courses.some((c) => c.grouping === "batch"),
+    mocks: courses.some((c) => c.type === "mock_interview"),
+    assessments: courses.some((c) => c.hasAssessments && c.grouping === "batch"),
+  };
+}

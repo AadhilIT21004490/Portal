@@ -9,6 +9,10 @@ import { dashboardTiles } from "@/server/services/courses";
 import { paymentsOverviewLkr, pendingPaymentCount } from "@/server/services/payments";
 import { registrationCounts } from "@/server/services/registrations";
 import { formatAmount } from "@/lib/money";
+import { formatDate, formatTime } from "@/lib/dates";
+import { submissionsToMark } from "@/server/services/assessments";
+import { comingUp } from "@/server/services/dashboard";
+import { mockReportAlerts } from "@/server/services/mocks";
 
 export const metadata = { title: "Dashboard" };
 
@@ -21,14 +25,17 @@ function Empty({ icon: Icon, text }: { icon: typeof LayoutGrid; text: string }) 
   );
 }
 
-/** Dashboard (FR-2.x): course tiles from Phase 2; payments, finance and alerts in phases 4, 7 and 8. */
+/** Dashboard (FR-2.x): course tiles, payments, alerts (FR-2.4) and coming up (FR-2.6); finance in Phase 8. */
 export default async function AdminDashboard() {
   await requireAdmin();
-  const [tiles, regCounts, pay, pending] = await Promise.all([
+  const [tiles, regCounts, pay, pending, reports, toMark, upcoming] = await Promise.all([
     dashboardTiles(),
     registrationCounts(),
     paymentsOverviewLkr(),
     pendingPaymentCount(),
+    mockReportAlerts(),
+    submissionsToMark(),
+    comingUp(),
   ]);
   const overdue = tiles.reduce((n, t) => n + t.overdueCount, 0);
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -48,6 +55,27 @@ export default async function AdminDashboard() {
       text: `${plural(overdue, "student")} with an overdue instalment`,
       tone: "bg-danger-50 text-danger hover:bg-danger-50/70",
     },
+    // FR-2.4: mock reports overdue or pending, and assessment work to mark.
+    ...reports.flatMap((r) => {
+      const href = `/admin/courses/${r.courseId}/${r.batchId}/reports`;
+      return [
+        r.overdue && {
+          href: `${href}#overdue`,
+          text: `${plural(r.overdue, "mock report")} overdue · ${r.code}`,
+          tone: "bg-danger-50 text-danger hover:bg-danger-50/70",
+        },
+        r.pending && {
+          href,
+          text: `${plural(r.pending, "mock report")} pending · ${r.code}`,
+          tone: "bg-warning-50 text-warning hover:bg-warning-50/70",
+        },
+      ];
+    }),
+    ...toMark.map((m) => ({
+      href: `/admin/courses/${m.courseId}/${m.batchId}/assessments`,
+      text: `${plural(m.count, "assessment submission")} to mark · ${m.code}`,
+      tone: "bg-primary-50 text-primary-800 hover:bg-primary-100",
+    })),
   ].filter((x): x is { href: string; text: string; tone: string } => !!x);
   return (
     <>
@@ -131,7 +159,7 @@ export default async function AdminDashboard() {
           {alerts.length ? (
             <ul className="mt-3 grid gap-2 text-sm">
               {alerts.map((al) => (
-                <li key={al.href}>
+                <li key={al.href + al.text}>
                   <Link
                     href={al.href}
                     className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 font-medium ${al.tone}`}
@@ -151,7 +179,31 @@ export default async function AdminDashboard() {
         </Card>
         <Card>
           <CardTitle>Coming up</CardTitle>
-          <Empty icon={CalendarClock} text="Classes and mock interviews in the next 14 days." />
+          {upcoming.length ? (
+            <ul className="mt-3 grid gap-1 text-sm" aria-label="Coming up in the next 14 days">
+              {upcoming.map((u) => (
+                <li key={u.id}>
+                  <Link
+                    href={u.href}
+                    className="grid grid-cols-[5.5rem_1fr] gap-3 rounded-xl px-3 py-2 hover:bg-page"
+                  >
+                    <span className="text-xs text-muted">
+                      <span className="block font-medium text-ink">{formatDate(u.startsAt)}</span>
+                      {formatTime(u.startsAt)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{u.title}</span>
+                      <span className="text-xs text-muted">
+                        {u.kind === "mock" ? "Mock interview" : "Class"} · {u.detail}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty icon={CalendarClock} text="No classes or mock interviews in the next 14 days." />
+          )}
         </Card>
       </div>
     </>

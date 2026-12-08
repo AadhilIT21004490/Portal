@@ -3,15 +3,17 @@ import { CalendarClock, ChevronRight, Megaphone, MessageCircle } from "lucide-re
 import { StatusTag, TeamsLinkBox } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
-import { formatDate, formatDateTime, formatDay, formatTime } from "@/lib/dates";
+import { ACL_TIME_ZONE, formatDate, formatDateTime, formatDay, formatTime } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import type { PortalData } from "@/server/services/portal";
-import { pad2, type PortalLinks } from "./links";
+import type { PortalLinks } from "./links";
 
 /** FR-15.1: home with next class and Join, one card per enrolment (FR-4.7), latest notices. */
 export function PortalHome({ data, links }: { data: PortalData; links: PortalLinks }) {
   const first = data.student.fullName.split(/\s+/)[0];
   const next = data.nextUp;
+  const zone = data.student.timezone;
+  const localZone = zone && zone !== ACL_TIME_ZONE ? zone : null;
   return (
     <>
       <section className="rounded-2xl bg-primary p-5 text-white tab:p-6">
@@ -23,21 +25,25 @@ export function PortalHome({ data, links }: { data: PortalData; links: PortalLin
           </p>
           {next ? (
             <>
-              <p className="mt-2 font-semibold">
-                Class {pad2(next.cls.number)}
-                {next.cls.topic ? `: ${next.cls.topic}` : ""}
-              </p>
+              <p className="mt-2 font-semibold">{next.title}</p>
               <p className="text-sm text-primary-100">
-                {next.course} · {next.batch} · {formatDate(next.cls.startsAt!)},{" "}
-                {formatTime(next.cls.startsAt!)}
-                {next.cls.state === "today" && " (today)"}
+                {next.course} · {next.batch} · {formatDate(next.startsAt)},{" "}
+                {formatTime(next.startsAt)}
+                {next.today && " (today)"}
+                {next.kind === "mock" && " Sri Lanka time"}
               </p>
+              {next.kind === "mock" && localZone && (
+                <p className="text-sm text-primary-100">
+                  {formatDate(next.startsAt, localZone)}, {formatTime(next.startsAt, localZone)}{" "}
+                  your time ({localZone})
+                </p>
+              )}
               <div className="mt-3 text-ink">
-                <TeamsLinkBox url={next.cls.meetingLink} />
+                <TeamsLinkBox url={next.link} />
               </div>
             </>
           ) : (
-            <p className="mt-2 text-sm">No upcoming class is scheduled yet.</p>
+            <p className="mt-2 text-sm">Nothing is scheduled yet.</p>
           )}
         </div>
       </section>
@@ -103,6 +109,16 @@ export function PortalHome({ data, links }: { data: PortalData; links: PortalLin
               {e.classes && (
                 <Button asChild variant="outline" size="sm">
                   <Link href={links.tab("classes")}>My classes</Link>
+                </Button>
+              )}
+              {e.mocks && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={links.tab("mocks")}>My mocks</Link>
+                </Button>
+              )}
+              {e.assessments && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={links.tab("assessments")}>Assessments</Link>
                 </Button>
               )}
               <Button asChild variant="outline" size="sm">

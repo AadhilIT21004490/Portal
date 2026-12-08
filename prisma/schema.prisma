@@ -303,6 +303,7 @@ model Batch {
   registrations Registration[]
   classes       ClassSession[]
   notices       Notice[]
+  assessments   Assessment[]
 
   @@index([courseId])
   @@map("batches")
@@ -435,6 +436,8 @@ model Enrolment {
   instalments Instalment[]
   payments    Payment[]
   refunds     Refund[]
+  mocks       Mock[]
+  submissions Submission[]
 
   @@index([batchId])
   @@index([studentId])
@@ -590,4 +593,126 @@ model Notice {
   @@index([courseId])
   @@index([batchId])
   @@map("notices")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 7: Mock Interview Program and Advanced QS'ing assessments
+// ---------------------------------------------------------------------------
+
+enum MockStatus {
+  scheduled
+  completed
+  cancelled
+  no_show
+
+  @@map("mock_status")
+}
+
+enum MockVerdict {
+  interview_ready
+  nearly_ready
+  needs_practice
+
+  @@map("mock_verdict")
+}
+
+/// One mock interview of a candidate (FR-10.3, FR-10.4). Number 1 to 3, at most
+/// the package bought; unique per live enrolment (partial index in SQL).
+/// Report Sent / Pending / Overdue comes from src/server/status.ts.
+model Mock {
+  id           String     @id @default(uuid()) @db.Uuid
+  enrolmentId  String     @map("enrolment_id") @db.Uuid
+  number       Int
+  /// Interview type, e.g. "APC final assessment".
+  kind         String?
+  interviewer  String?
+  startsAt     DateTime?  @map("starts_at") @db.Timestamptz(3)
+  teamsLink    String?    @map("teams_link")
+  status       MockStatus @default(scheduled)
+  notes        String?
+  /// Set when the report file is uploaded (FR-10.4); cleared if it is removed.
+  reportSentAt DateTime?  @map("report_sent_at") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt   DateTime?  @map("archived_at") @db.Timestamptz(3)
+
+  enrolment Enrolment  @relation(fields: [enrolmentId], references: [id])
+  score     MockScore?
+
+  @@index([enrolmentId])
+  @@index([startsAt])
+  @@map("mocks")
+}
+
+/// Score sheet of one mock (FR-10.7): five criteria 1 to 10 (CHECKs in SQL).
+model MockScore {
+  id            String       @id @default(uuid()) @db.Uuid
+  mockId        String       @unique @map("mock_id") @db.Uuid
+  technical     Int
+  measurement   Int
+  commercial    Int
+  communication Int
+  confidence    Int
+  strengths     String?
+  improve       String?
+  verdict       MockVerdict?
+  /// "Share with candidate": shown in the portal once the report is sent.
+  published     Boolean      @default(false)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt    DateTime?    @map("archived_at") @db.Timestamptz(3)
+
+  mock Mock @relation(fields: [mockId], references: [id])
+
+  @@map("mock_scores")
+}
+
+/// One module assessment of an Advanced QS'ing batch (FR-11.1). Module 1 to 6,
+/// unique per live batch (partial index in SQL).
+model Assessment {
+  id           String    @id @default(uuid()) @db.Uuid
+  batchId      String    @map("batch_id") @db.Uuid
+  moduleNo     Int       @map("module_no")
+  title        String
+  instructions String?
+  /// Calendar date (DATE): submissions after this Sri Lanka day are late.
+  dueDate      DateTime? @map("due_date") @db.Date
+  totalMarks   Int       @default(100) @map("total_marks")
+  onlineLink   String?   @map("online_link")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  batch       Batch        @relation(fields: [batchId], references: [id])
+  submissions Submission[]
+
+  @@index([batchId])
+  @@map("assessments")
+}
+
+/// One version of a student's work for an assessment (FR-11.2, FR-11.3). Every
+/// version is kept; the mark and feedback sit on the version that was marked.
+model Submission {
+  id            String    @id @default(uuid()) @db.Uuid
+  assessmentId  String    @map("assessment_id") @db.Uuid
+  enrolmentId   String    @map("enrolment_id") @db.Uuid
+  version       Int
+  submittedAt   DateTime  @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  note          String?
+  /// Who added it: the student, or ACL for work received by email or WhatsApp.
+  submittedById String?   @map("submitted_by") @db.Uuid
+  mark          Decimal?  @db.Decimal(7, 2)
+  feedback      String?
+  markedAt      DateTime? @map("marked_at") @db.Timestamptz(3)
+  markedById    String?   @map("marked_by") @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id])
+  enrolment  Enrolment  @relation(fields: [enrolmentId], references: [id])
+
+  @@unique([assessmentId, enrolmentId, version])
+  @@index([enrolmentId])
+  @@map("submissions")
 }

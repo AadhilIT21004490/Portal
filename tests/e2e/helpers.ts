@@ -405,3 +405,82 @@ export async function studentContact(studentId: string) {
 export async function resetUploadRateLimits() {
   await pool.query(`DELETE FROM rate_limits WHERE key LIKE 'upload:%'`);
 }
+
+// ---------------------------------------------------------------------------
+// Phase 7: Mock Interview Program and assessments
+// ---------------------------------------------------------------------------
+
+/** A throwaway Mock Interview course (SAR, sessions) with one session, S1. */
+export async function createTestMockSession() {
+  const code = `E7M-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  const courseId = randomUUID();
+  const batchId = randomUUID();
+  await pool.query(
+    `INSERT INTO courses (id, name, code, currency, default_fee, default_plan, plans_allowed, grouping, type, colour, mock_prices, updated_at)
+     VALUES ($1, $2, $3, 'SAR', '300', 1, ARRAY[1], 'session', 'mock_interview', 'navy',
+             '{"1":"300.00","2":"550.00","3":"750.00"}'::jsonb, now())`,
+    [courseId, `E2E Mock Interviews ${code}`, code],
+  );
+  await pool.query(
+    `INSERT INTO batches (id, course_id, code, status, updated_at) VALUES ($1, $2, 'S1', 'running', now())`,
+    [batchId, courseId],
+  );
+  return { courseId, batchId, code, batchCode: "S1" };
+}
+
+/** A candidate with a package of mocks and their own time zone. */
+export async function createTestCandidate(batchId: string, mockPackage: number, timezone: string) {
+  const fee = { 1: "300", 2: "550", 3: "750" }[mockPackage] ?? "750";
+  const s = await createTestEnrolment(batchId, "SAR", fee);
+  await pool.query(
+    `UPDATE students SET timezone = $2, target_role = 'MRICS (APC)', experience_years = 6 WHERE id = $1`,
+    [s.studentId, timezone],
+  );
+  await pool.query(`UPDATE enrolments SET mock_package = $2, plan = 1 WHERE id = $1`, [
+    s.enrolmentId,
+    mockPackage,
+  ]);
+  return s;
+}
+
+/** A throwaway Advanced QS'ing-style course with assessments and one batch, B1. */
+export async function createTestAssessmentCourse() {
+  const code = `E7A-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  const courseId = randomUUID();
+  const batchId = randomUUID();
+  await pool.query(
+    `INSERT INTO courses (id, name, code, currency, default_fee, default_plan, plans_allowed, grouping, type, colour, has_assessments, module_names, updated_at)
+     VALUES ($1, $2, $3, 'LKR', '120000', 2, ARRAY[1,2], 'batch', 'standard', 'navy', true,
+             ARRAY['Measurement','Estimating','Contracts','Cost planning','Valuations','Final accounts'], now())`,
+    [courseId, `E2E Advanced QS ${code}`, code],
+  );
+  await pool.query(
+    `INSERT INTO batches (id, course_id, code, status, fee, default_plan, updated_at)
+     VALUES ($1, $2, 'B1', 'running', '120000', 2, now())`,
+    [batchId, courseId],
+  );
+  return { courseId, batchId, code, batchCode: "B1" };
+}
+
+/** Mocks of an enrolment. */
+export async function mocksOf(enrolmentId: string) {
+  const { rows } = await pool.query<{
+    id: string;
+    number: number;
+    status: string;
+    report_sent_at: Date | null;
+  }>(
+    `SELECT id, number, status, report_sent_at FROM mocks WHERE enrolment_id = $1 AND archived_at IS NULL ORDER BY number`,
+    [enrolmentId],
+  );
+  return rows;
+}
+
+/** Submitted versions of an enrolment's work. */
+export async function submissionsOf(enrolmentId: string) {
+  const { rows } = await pool.query<{ id: string; version: number; mark: string | null }>(
+    `SELECT id, version, mark::text FROM submissions WHERE enrolment_id = $1 AND archived_at IS NULL ORDER BY version`,
+    [enrolmentId],
+  );
+  return rows;
+}

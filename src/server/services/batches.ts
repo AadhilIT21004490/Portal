@@ -3,6 +3,7 @@ import { defaultDueDates } from "@/server/payments-math";
 import type { RequestContext } from "@/server/auth/guards";
 import { isUniqueViolation, prisma } from "@/server/db";
 import type { CourseRow } from "@/server/services/courses";
+import { ensureAssessments } from "@/server/services/assessments";
 import { fillClassesFromSyllabus } from "@/server/services/classes";
 import type { BatchInput } from "@/server/validation/courses";
 
@@ -80,6 +81,7 @@ export async function createBatch(ctx: RequestContext, course: CourseRow, input:
   }
   // FR-5.1: the class calendar starts pre-filled from the course syllabus.
   if (course.grouping === "batch") await fillClassesFromSyllabus(ctx, created.id);
+  if (course.hasAssessments) await ensureAssessments(ctx.db, created.id);
   return created;
 }
 

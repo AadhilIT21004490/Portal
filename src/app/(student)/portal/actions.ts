@@ -8,6 +8,8 @@ import { PaymentError, submitStudentPayment } from "@/server/services/payments";
 import { StudentError, updateMyContact } from "@/server/services/students";
 import { myContactSchema } from "@/server/validation/portal";
 import { studentPaymentSchema } from "@/server/validation/payments";
+import { AssessmentError, submitAssessment } from "@/server/services/assessments";
+import { studentSubmissionSchema } from "@/server/validation/mocks";
 
 /**
  * Student portal actions. Each checks the student first (NFR-1.3); the
@@ -50,4 +52,28 @@ export async function updateMyContactAction(form: FormData): Promise<ActionResul
   }
   revalidatePath("/portal", "layout");
   return ok("Your details are saved");
+}
+
+/** FR-15.9: submit work for a module assessment as a new version. */
+export async function submitAssessmentAction(
+  assessmentId: string,
+  form: FormData,
+): Promise<ActionResult> {
+  const ctx = await requireStudent();
+  if (!z.uuid().safeParse(assessmentId).success) return fail("Assessment not found");
+  const parsed = studentSubmissionSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success)
+    return fail("Check the highlighted fields", zodFieldErrors(parsed.error.issues));
+  let r: { version: number; late: boolean };
+  try {
+    r = await submitAssessment(ctx, assessmentId, parsed.data);
+  } catch (e) {
+    if (e instanceof AssessmentError) return fail(e.message);
+    throw e;
+  }
+  revalidatePath("/portal", "layout");
+  revalidatePath("/admin", "layout");
+  return ok(
+    `${r.version > 1 ? `Version ${r.version} submitted` : "Submitted"}${r.late ? " (after the due date)" : ""}. ACL will mark it and let you know.`,
+  );
 }

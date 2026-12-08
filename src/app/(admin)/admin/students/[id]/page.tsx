@@ -23,6 +23,11 @@ import {
 import { PAYMENT_STATUS_LABEL } from "../../payments/payments-table";
 import { enrolmentRef, paymentRef, ratesMap, todayInput } from "../../payments/refs";
 import { MoveEnrolment, ProfileActions } from "./profile-actions";
+import { ScoreProgress, statusTone } from "@/components/kit";
+import { MOCK_STATUS_LABEL } from "@/lib/mocks";
+import { enrolmentAssessments } from "@/server/services/assessments";
+import { CANDIDATE_MATERIAL, filesByOwner, mocksOfEnrolments } from "@/server/services/mocks";
+import { CandidateMaterials } from "../../courses/mock-client";
 
 export const metadata = { title: "Student" };
 
@@ -56,6 +61,27 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
   );
   const mock = s.enrolments.some((e) => e.batch.course.type === "mock_interview");
   const idType = ID_TYPES.find((t) => t.value === s.idType)?.label;
+  // FR-4.3: course-specific sections: mock interviews, or module assessments.
+  const mockIds = s.enrolments
+    .filter((e) => e.batch.course.type === "mock_interview")
+    .map((e) => e.id);
+  const [mocksBy, materialsBy] = await Promise.all([
+    mocksOfEnrolments(mockIds),
+    filesByOwner(CANDIDATE_MATERIAL, mockIds),
+  ]);
+  const assessmentsBy = new Map(
+    await Promise.all(
+      s.enrolments
+        .filter((e) => e.batch.course.hasAssessments && e.batch.course.grouping === "batch")
+        .map(
+          async (e) =>
+            [
+              e.id,
+              await enrolmentAssessments({ id: e.id, batchId: e.batchId, userId: s.userId }),
+            ] as const,
+        ),
+    ),
+  );
 
   return (
     <>
@@ -225,6 +251,89 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                   </div>
                 ))}
               </dl>
+              {course.type === "mock_interview" && (
+                <div className="mb-5 grid gap-3 rounded-xl border border-line p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">Mock interviews</h3>
+                    <Link
+                      href={`/admin/courses/${course.id}/${e.batchId}/schedule`}
+                      className="text-sm text-primary hover:underline"
+                    >
+                      Interview schedule
+                    </Link>
+                  </div>
+                  <ul className="grid gap-2 text-sm tab:grid-cols-3">
+                    {Array.from({ length: e.mockPackage ?? 0 }, (_, i) => {
+                      const m = mocksBy.get(e.id)?.find((x) => x.number === i + 1);
+                      return (
+                        <li key={i} className="rounded-xl bg-page px-3 py-2">
+                          <p className="font-medium">Mock {i + 1}</p>
+                          {m ? (
+                            <>
+                              <p className="text-xs text-muted">
+                                {m.startsAt ? formatDateTime(m.startsAt) : "Date not set"}
+                              </p>
+                              <p className="mt-1 flex flex-wrap gap-1">
+                                <StatusTag>{MOCK_STATUS_LABEL[m.status]}</StatusTag>
+                                {m.reportStatus && (
+                                  <StatusTag tone={statusTone(m.reportStatus)}>
+                                    {`Report ${m.reportStatus.toLowerCase()}`}
+                                  </StatusTag>
+                                )}
+                              </p>
+                            </>
+                          ) : (
+                            <p className="text-xs text-muted">Not booked</p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <ScoreProgress
+                    caption={`Score progress of ${s.fullName}`}
+                    mocks={(mocksBy.get(e.id) ?? []).flatMap((m) =>
+                      m.score ? [{ number: m.number, score: m.score }] : [],
+                    )}
+                  />
+                  <h4 className="text-xs font-medium text-muted">Study materials</h4>
+                  <CandidateMaterials
+                    enrolmentId={e.id}
+                    name={s.fullName}
+                    files={materialsBy.get(e.id) ?? []}
+                  />
+                </div>
+              )}
+              {assessmentsBy.has(e.id) && (
+                <div className="mb-5 grid gap-3 rounded-xl border border-line p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">Assessments</h3>
+                    <Link
+                      href={`/admin/courses/${course.id}/${e.batchId}/assessments`}
+                      className="text-sm text-primary hover:underline"
+                    >
+                      Mark in the batch
+                    </Link>
+                  </div>
+                  <ul className="grid gap-2 text-sm tab:grid-cols-3">
+                    {assessmentsBy.get(e.id)!.map((a) => (
+                      <li key={a.id} className="rounded-xl bg-page px-3 py-2">
+                        <p className="font-medium">
+                          Module {a.moduleNo}: {a.title}
+                        </p>
+                        <p className="mt-1 flex flex-wrap items-center gap-1">
+                          <StatusTag>{a.status}</StatusTag>
+                          {a.late && <StatusTag>Late</StatusTag>}
+                          {a.current?.mark != null && (
+                            <span className="text-xs font-semibold">
+                              {a.current.mark} / {a.totalMarks}
+                            </span>
+                          )}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <h3 className="mb-2 text-sm font-semibold">Instalments</h3>
               <StackTable
                 caption="Instalments"

@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Eye } from "lucide-react";
 import { UnderlineTabs } from "@/components/kit";
-import { previewLinks, type PortalTab } from "@/components/portal/links";
+import { portalTabs, previewLinks } from "@/components/portal/links";
+import { PortalAssessments } from "@/components/portal/portal-assessments";
+import { PortalMocks } from "@/components/portal/portal-mocks";
 import { PortalClasses } from "@/components/portal/portal-classes";
 import { PortalHome } from "@/components/portal/portal-home";
 import { PortalNotices } from "@/components/portal/portal-notices";
@@ -12,14 +14,6 @@ import { requireAdmin } from "@/server/auth/guards";
 import { portalData } from "@/server/services/portal";
 
 export const metadata = { title: "View as student" };
-
-const TABS: { value: PortalTab; label: string }[] = [
-  { value: "home", label: "Home" },
-  { value: "classes", label: "My classes" },
-  { value: "payments", label: "My payments" },
-  { value: "notices", label: "Notices" },
-  { value: "profile", label: "Profile" },
-];
 
 /**
  * FR-18.1: a read-only copy of a student's portal. The same views and data as
@@ -38,6 +32,12 @@ export default async function ViewAsStudentPage({
   const data = await portalData(id);
   if (!data) notFound();
   const sp = await searchParams;
+  const active = data.enrolments.filter((e) => e.status === "active");
+  const TABS = portalTabs({
+    classes: active.some((e) => e.classes),
+    mocks: active.some((e) => e.mocks),
+    assessments: active.some((e) => e.assessments),
+  });
   const tab = TABS.find((t) => t.value === sp.tab)?.value ?? "home";
   const links = previewLinks(id);
   return (
@@ -62,6 +62,8 @@ export default async function ViewAsStudentPage({
       <div className="mx-auto max-w-5xl">
         {tab === "home" && <PortalHome data={data} links={links} />}
         {tab === "classes" && <PortalClasses data={data} />}
+        {tab === "mocks" && <PortalMocks data={data} />}
+        {tab === "assessments" && <PortalAssessments data={data} links={links} />}
         {tab === "payments" && <PortalPayments data={data} links={links} />}
         {tab === "notices" && <PortalNotices data={data} />}
         {tab === "profile" && <PortalProfile data={data} readOnly />}
