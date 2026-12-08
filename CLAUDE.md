@@ -12,7 +12,8 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Phase 5 (Classes, materials, notices): done; e2e exit check passes.
 - Phase 6 (Student portal): done; e2e exit check passes on a 360 px phone, plus student-isolation tests.
 - Phase 7 (Mock Interview Program and assessments): done; e2e exit check passes, plus an assessments test on a 360 px phone.
-- Next: Phase 8 (Finance).
+- Phase 8 (Finance): done; e2e exit check matches hand-worked figures for a test month, including the Excel and PDF exports.
+- Next: Phase 9 (Hardening and data protection). `npm audit` reports issues in prisma, exceljs and next to review there.
 
 ## Rules for every task
 
@@ -96,6 +97,13 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Submissions keep every version. Students submit `submission_draft` files under a draft key (as with receipts), which then move to `submission_file`. ACL adds work received by email or WhatsApp as a new version (`addReceivedWork()` through `<FileUploader resolveOwnerId>`). Once a version is marked, no new version is accepted, and only the newest version can be marked.
 - Plain data for the client components is built in `courses/mock-views.ts` and `courses/assessment-views.ts`. `StackTable` renders both the table and the phone cards, so e2e tests pick `.first()` for file inputs inside it.
 - The dashboard's "Coming up" list is built by `comingUp()` in `src/server/services/dashboard.ts`. The alerts come from `mockReportAlerts()` and `submissionsToMark()`.
+
+## Finance (Phase 8)
+
+- `src/server/services/finance.ts` is the one source of finance figures. `financeReport(year, month?)` sums LKR in SQL by month, course, kind and category: confirmed payments (by paid_on) minus refunds (by refunded_on), with live enrolment and batch as on All payments, plus live expenses. The dashboard's `financeSummary()` and the exports use the same report.
+- Tax and totals use the bigint maths in `src/server/finance-math.ts`. `taxOn()` taxes positive profit only, rounded half up; it returns null while Settings has no tax rate (O-1). Monthly tax is on each month's own profit. Years are calendar years.
+- Expenses: the 12 categories are in `src/lib/finance.ts`. Amount, currency, rate and LKR value are locked by the `expenses_lock_rate` trigger, so edits change details only; to fix the money, archive the expense and add it again. Receipts use `expense_receipt` (admin only).
+- Exports: `/api/exports/finance?year=&month=&format=xlsx|pdf` (audited). The PDF uses `@react-pdf/renderer` (`src/server/finance-pdf.tsx`, listed in `serverExternalPackages`).
 
 ## Conventions
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BellRing, CalendarClock, LayoutGrid, Plus } from "lucide-react";
-import { CourseTile } from "@/components/kit";
+import { CourseTile, FinanceBox } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
@@ -12,6 +12,7 @@ import { formatAmount } from "@/lib/money";
 import { formatDate, formatTime } from "@/lib/dates";
 import { submissionsToMark } from "@/server/services/assessments";
 import { comingUp } from "@/server/services/dashboard";
+import { financeSummary } from "@/server/services/finance";
 import { mockReportAlerts } from "@/server/services/mocks";
 
 export const metadata = { title: "Dashboard" };
@@ -25,10 +26,10 @@ function Empty({ icon: Icon, text }: { icon: typeof LayoutGrid; text: string }) 
   );
 }
 
-/** Dashboard (FR-2.x): course tiles, payments, alerts (FR-2.4) and coming up (FR-2.6); finance in Phase 8. */
+/** Dashboard (FR-2.x): course tiles, payments, finance (FR-2.3), alerts (FR-2.4) and coming up (FR-2.6). */
 export default async function AdminDashboard() {
   await requireAdmin();
-  const [tiles, regCounts, pay, pending, reports, toMark, upcoming] = await Promise.all([
+  const [tiles, regCounts, pay, pending, reports, toMark, upcoming, fin] = await Promise.all([
     dashboardTiles(),
     registrationCounts(),
     paymentsOverviewLkr(),
@@ -36,6 +37,7 @@ export default async function AdminDashboard() {
     mockReportAlerts(),
     submissionsToMark(),
     comingUp(),
+    financeSummary(),
   ]);
   const overdue = tiles.reduce((n, t) => n + t.overdueCount, 0);
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -147,13 +149,14 @@ export default async function AdminDashboard() {
               ` No rate in Settings for ${pay.missingRates.join(", ")}: those courses are left out.`}
           </p>
         </Card>
-        <Card>
-          <CardTitle>Finance</CardTitle>
-          <Empty
-            icon={LayoutGrid}
-            text="Income, expenses, profit and tax for the year (Phase 8)."
-          />
-        </Card>
+        <FinanceBox
+          year={fin.year}
+          income={fin.income}
+          expenses={fin.expenses}
+          profitBeforeTax={fin.profit}
+          tax={fin.tax}
+          profitAfterTax={fin.afterTax}
+        />
         <Card>
           <CardTitle>Alerts</CardTitle>
           {alerts.length ? (

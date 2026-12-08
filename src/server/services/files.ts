@@ -84,6 +84,9 @@ const OWNER_EXISTS: Record<string, (id: string) => Promise<boolean>> = {
     })),
   submission_file: (id) => liveSubmission(id),
   marked_script: (id) => liveSubmission(id),
+  expense_receipt: async (id) =>
+    uuid.safeParse(id).success &&
+    !!(await prisma.expense.findFirst({ where: { id, archivedAt: null }, select: { id: true } })),
 };
 
 async function liveMock(id: string) {

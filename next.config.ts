@@ -12,6 +12,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // FR-8.4: PDF reports render on the server with its own React renderer.
+  serverExternalPackages: ["@react-pdf/renderer"],
   // Lets a check build (e.g. before e2e) use its own folder while `npm run dev` keeps .next.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   async headers() {

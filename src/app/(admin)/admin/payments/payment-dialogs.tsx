@@ -79,7 +79,7 @@ const methodOptions = [
 ];
 
 /** Amount, currency and (for non-LKR) the rate, prefilled from Settings (FR-7.3). */
-function MoneyFields({
+export function MoneyFields({
   rates,
   defaultCurrency,
   amountLabel,

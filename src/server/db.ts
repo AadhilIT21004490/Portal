@@ -35,6 +35,7 @@ export const AUDITED_MODELS = new Set<string>([
   "MockScore",
   "Assessment",
   "Submission",
+  "Expense",
 ]);
 
 /** Rows that may be removed outright: they hold no business data. */

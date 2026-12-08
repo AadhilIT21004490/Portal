@@ -484,3 +484,103 @@ export async function submissionsOf(enrolmentId: string) {
   );
   return rows;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 8: finance
+// ---------------------------------------------------------------------------
+
+/** A payment straight in the database, with its locked rate and LKR value. */
+export async function addTestPayment(
+  enrolmentId: string,
+  p: {
+    amount: string;
+    currency: string;
+    rate: string;
+    amountLkr: string;
+    paidOn: string;
+    status?: "confirmed" | "pending";
+    confirmedBy: string;
+  },
+) {
+  const confirmed = (p.status ?? "confirmed") === "confirmed";
+  await pool.query(
+    `INSERT INTO payments (id, enrolment_id, amount, currency, rate_to_lkr, amount_lkr, applied_amount, paid_on, status, source, confirmed_by, confirmed_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $3, $7, $8, 'admin', $9, $10, now())`,
+    [
+      randomUUID(),
+      enrolmentId,
+      p.amount,
+      p.currency,
+      p.rate,
+      p.amountLkr,
+      p.paidOn,
+      p.status ?? "confirmed",
+      confirmed ? p.confirmedBy : null,
+      confirmed ? new Date() : null,
+    ],
+  );
+}
+
+export async function addTestRefund(
+  enrolmentId: string,
+  recordedBy: string,
+  r: { amount: string; refundedOn: string },
+) {
+  await pool.query(
+    `INSERT INTO refunds (id, enrolment_id, amount, currency, rate_to_lkr, amount_lkr, applied_amount, refunded_on, reason, recorded_by, updated_at)
+     VALUES ($1, $2, $3, 'LKR', 1, $3, $3, $4, 'E2E refund', $5, now())`,
+    [randomUUID(), enrolmentId, r.amount, r.refundedOn, recordedBy],
+  );
+}
+
+/** The saved tax rate setting (or null), so a test can put it back. */
+export async function getTaxSetting() {
+  const { rows } = await pool.query<{ value: unknown; archived_at: Date | null }>(
+    `SELECT value, archived_at FROM settings WHERE key = 'tax_rate'`,
+  );
+  return rows[0] ?? null;
+}
+
+export async function setTaxSetting(value: unknown | null) {
+  if (value === null) {
+    await pool.query(`DELETE FROM settings WHERE key = 'tax_rate'`).catch(async () => {
+      await pool.query(
+        `UPDATE settings SET archived_at = now(), updated_at = now() WHERE key = 'tax_rate'`,
+      );
+    });
+    return;
+  }
+  await pool.query(
+    `INSERT INTO settings (id, key, value, updated_at) VALUES ($1, 'tax_rate', $2::jsonb, now())
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, archived_at = NULL, updated_at = now()`,
+    [randomUUID(), JSON.stringify(value)],
+  );
+}
+
+/** Expenses in one month of a year. */
+export async function expensesIn(year: number, month: number) {
+  const { rows } = await pool.query<{ id: string; description: string; amount_lkr: string }>(
+    `SELECT id, description, amount_lkr::text FROM expenses
+      WHERE archived_at IS NULL AND EXTRACT(YEAR FROM date) = $1 AND EXTRACT(MONTH FROM date) = $2`,
+    [year, month],
+  );
+  return rows;
+}
+
+export async function archiveExpensesIn(year: number) {
+  await pool.query(
+    `UPDATE expenses SET archived_at = now(), updated_at = now()
+      WHERE archived_at IS NULL AND EXTRACT(YEAR FROM date) = $1`,
+    [year],
+  );
+}
+
+/** Try to change a saved expense's rate: the trigger should refuse (NFR-5.2). */
+export async function tryChangeExpenseRate(id: string, rate: string) {
+  try {
+    await pool.query(`UPDATE expenses SET rate_to_lkr = $2 WHERE id = $1`, [id, rate]);
+    return "changed";
+  } catch (e) {
+    return (e as Error).message;
+  }
+}

@@ -155,6 +155,14 @@ export const FILE_OWNER_RULES: Record<string, FileOwnerRule> = {
     read: "related",
     owner: "required",
   },
+  /** Receipts and invoices for an expense (FR-8.1). Admin-only. */
+  expense_receipt: {
+    kind: "receipt",
+    maxFiles: 5,
+    upload: "admin",
+    read: "admin",
+    owner: "required",
+  },
   /** Mock Interview case study reports (FR-12.3). */
   registration_case_study: {
     kind: "document",

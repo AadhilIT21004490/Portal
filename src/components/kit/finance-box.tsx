@@ -18,11 +18,12 @@ export function FinanceBox({
   income: MoneyInput;
   expenses: MoneyInput;
   profitBeforeTax: MoneyInput;
-  tax: MoneyInput;
+  /** Null until the tax rate is set in Settings (O-1). */
+  tax: MoneyInput | null;
   profitAfterTax: MoneyInput;
   href?: string;
 }) {
-  const rows: { label: string; value: MoneyInput; strong?: boolean }[] = [
+  const rows: { label: string; value: MoneyInput | null; strong?: boolean }[] = [
     { label: "Income", value: income },
     { label: "Expenses", value: expenses },
     { label: "Profit before tax", value: profitBeforeTax, strong: true },
@@ -30,7 +31,7 @@ export function FinanceBox({
     { label: "Profit after tax", value: profitAfterTax, strong: true },
   ];
   return (
-    <section className="rounded-2xl border border-line bg-white p-5">
+    <section className="rounded-2xl border border-line bg-white p-5" aria-label={`Finance ${year}`}>
       <div className="flex items-center justify-between">
         <h2 className="text-base font-semibold">Finance {year}</h2>
         <Link
@@ -50,8 +51,19 @@ export function FinanceBox({
             )}
           >
             <dt className={r.strong ? "text-ink" : "text-muted"}>{r.label}</dt>
-            <dd className={cn("tabular-nums", r.strong && toCents(r.value) < 0n && "text-danger")}>
-              {formatMoney(r.value, BASE_CURRENCY)}
+            <dd
+              className={cn(
+                "tabular-nums",
+                r.strong && r.value !== null && toCents(r.value) < 0n && "text-danger",
+              )}
+            >
+              {r.value === null ? (
+                <Link href="/admin/settings" className="text-primary hover:underline">
+                  Set the tax rate
+                </Link>
+              ) : (
+                formatMoney(r.value, BASE_CURRENCY)
+              )}
             </dd>
           </div>
         ))}
