@@ -24,6 +24,7 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
   const { rows, totals } = await batchStudents(batch.id);
   const cur = course.currency;
   const people = mock ? "candidates" : "students";
+  const base = `/admin/courses/${course.id}/${batch.id}`;
 
   const info: RosterCourseInfo = {
     courseId: course.id,
@@ -76,6 +77,11 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
             {r.name}
           </Link>
           {!r.active && <StatusTag>Inactive</StatusTag>}
+          {r.pendingCount > 0 && (
+            <Link href={`${base}/payments`} className="no-underline">
+              <StatusTag tone="warning">{`Upload to check${r.pendingCount > 1 ? ` (${r.pendingCount})` : ""}`}</StatusTag>
+            </Link>
+          )}
         </span>
       ),
     },

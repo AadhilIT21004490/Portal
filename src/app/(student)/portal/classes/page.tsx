@@ -1,7 +1,16 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+import { PageHeader } from "@/components/layout/page-header";
+import { PortalClasses } from "@/components/portal/portal-classes";
+import { loadMyPortal } from "../load";
 
 export const metadata = { title: "My classes" };
 
-export default function Page() {
-  return <PagePlaceholder title="My classes" phase={6} requirements="FR-15.2" />;
+/** FR-15.2 */
+export default async function MyClassesPage() {
+  const { data } = await loadMyPortal();
+  return (
+    <>
+      <PageHeader title="My classes" description="Times are Sri Lanka time." />
+      <PortalClasses data={data} />
+    </>
+  );
 }

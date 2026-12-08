@@ -11,6 +11,7 @@ import { enrolmentMoney } from "@/server/enrolment-money";
 import { paymentSlots, sumMoney } from "@/server/payments-math";
 import { paidByEnrolment, paidOf } from "@/server/services/payments";
 import { colomboToday } from "@/server/status";
+import type { MyContactInput } from "@/server/validation/portal";
 
 export { enrolmentMoney };
 
@@ -334,4 +335,24 @@ export async function sendBalanceReminders(batchId: string) {
     });
   }
   return due.length;
+}
+
+export async function updateMyContact(ctx: RequestContext, input: MyContactInput) {
+  const student = await prisma.student.findFirst({
+    where: { userId: ctx.user.id, ...live },
+    select: { id: true },
+  });
+  if (!student) throw new StudentError("Student record not found");
+  await ctx.db.$transaction(async (tx) => {
+    await tx.student.update({
+      where: { id: student.id },
+      data: {
+        whatsapp: input.whatsapp,
+        country: input.country ?? null,
+        city: input.city ?? null,
+        timezone: input.timezone ?? null,
+      },
+    });
+    await tx.user.update({ where: { id: ctx.user.id }, data: { phone: input.whatsapp } });
+  }, TX_OPTIONS);
 }

@@ -304,3 +304,104 @@ export async function notificationTypes(userId: string) {
   );
   return rows;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 6: student portal
+// ---------------------------------------------------------------------------
+
+/** Give a test student a password; returns it. */
+export async function setTestPassword(userId: string) {
+  const password = `E2e-student-${Math.random().toString(36).slice(2, 10)}`;
+  await pool.query(`UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1`, [
+    userId,
+    await hash(password),
+  ]);
+  return password;
+}
+
+/** Student sign-in (no 2FA); ends on the portal home. */
+export async function signInStudent(page: Page, email: string, password: string) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(/\/portal$/, { waitUntil: "commit" });
+}
+
+/** A class straight in the database. `startsAt` null leaves it undated. */
+export async function addTestClass(
+  batchId: string,
+  c: { number: number; topic: string; startsAt: Date | null; meetingLink?: string },
+) {
+  const id = randomUUID();
+  await pool.query(
+    `INSERT INTO classes (id, batch_id, number, topic, starts_at, meeting_link, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, now())`,
+    [id, batchId, c.number, c.topic, c.startsAt, c.meetingLink ?? null],
+  );
+  return id;
+}
+
+/**
+ * A ready file row (no stored object): enough to test who may open it, since
+ * /api/files answers a permitted reader with a redirect to a signed URL.
+ */
+export async function addTestFile(ownerType: string, ownerId: string, name: string) {
+  const id = randomUUID();
+  await pool.query(
+    `INSERT INTO files (id, owner_type, owner_id, kind, status, storage_key, name, mime, size, updated_at)
+     VALUES ($1, $2, $3, 'file', 'ready', $4, $5, 'application/pdf', 1234, now())`,
+    [id, ownerType, ownerId, `${ownerType}/e2e/${id}/${name}`, name],
+  );
+  return id;
+}
+
+/** A notice to one batch. */
+export async function addTestNotice(courseId: string, batchId: string, title: string) {
+  const id = randomUUID();
+  await pool.query(
+    `INSERT INTO notices (id, audience, course_id, batch_id, title, body, updated_at)
+     VALUES ($1, 'batch', $2, $3, $4, 'E2E notice body', now())`,
+    [id, courseId, batchId, title],
+  );
+  return id;
+}
+
+export async function setWhatsappGroup(batchId: string, url: string) {
+  await pool.query(`UPDATE batches SET whatsapp_group_url = $2, updated_at = now() WHERE id = $1`, [
+    batchId,
+    url,
+  ]);
+}
+
+/** A student's payments, newest first. */
+export async function paymentsOf(enrolmentId: string) {
+  const { rows } = await pool.query<{ id: string; status: string; source: string; amount: string }>(
+    `SELECT id, status, source, amount::text FROM payments WHERE enrolment_id = $1 ORDER BY created_at DESC`,
+    [enrolmentId],
+  );
+  return rows;
+}
+
+/** Files attached to a record. */
+export async function filesOf(ownerType: string, ownerId: string) {
+  const { rows } = await pool.query<{ id: string; name: string }>(
+    `SELECT id, name FROM files WHERE owner_type = $1 AND owner_id = $2 AND status = 'ready' AND archived_at IS NULL`,
+    [ownerType, ownerId],
+  );
+  return rows;
+}
+
+/** Contact details of a student. */
+export async function studentContact(studentId: string) {
+  const { rows } = await pool.query<{
+    whatsapp: string;
+    city: string | null;
+    country: string | null;
+  }>(`SELECT whatsapp, city, country FROM students WHERE id = $1`, [studentId]);
+  return rows[0];
+}
+
+export async function resetUploadRateLimits() {
+  await pool.query(`DELETE FROM rate_limits WHERE key LIKE 'upload:%'`);
+}

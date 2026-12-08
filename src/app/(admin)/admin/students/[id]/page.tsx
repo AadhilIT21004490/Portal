@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Eye } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
 import { StackTable, StatusTag, WhatsAppLink } from "@/components/kit";
 import { Card } from "@/components/ui/card";
 import { groupWord, PLAN_LABELS } from "@/lib/courses";
@@ -61,12 +63,19 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
         title={s.fullName}
         description={s.user.active ? "Active student" : "Deactivated: cannot sign in"}
         actions={
-          <ProfileActions
-            studentId={s.id}
-            values={studentValues(s)}
-            mock={mock}
-            active={s.user.active}
-          />
+          <>
+            <Button asChild variant="outline">
+              <Link href={`/admin/students/${s.id}/portal`}>
+                <Eye /> View as student
+              </Link>
+            </Button>
+            <ProfileActions
+              studentId={s.id}
+              values={studentValues(s)}
+              mock={mock}
+              active={s.user.active}
+            />
+          </>
         }
       />
 

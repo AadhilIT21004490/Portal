@@ -102,6 +102,24 @@ export const paymentFormSchema = z
 
 export type PaymentFormInput = z.output<typeof paymentFormSchema>;
 
+/**
+ * FR-15.4: a student's Pay & upload. No rate: the Settings rate is suggested
+ * and ACL sets and locks the real one when confirming (FR-7.7). The draft key
+ * names the receipts the student attached before submitting.
+ */
+export const studentPaymentSchema = z.object({
+  instalmentNo: z.preprocess(blank, z.coerce.number().int().min(1).max(3).optional()),
+  amount: positiveMoney("amount you paid"),
+  currency,
+  paidOn: pastDate("payment date"),
+  method: z.string({ error: "Choose how you paid" }).trim().min(1, "Choose how you paid").max(60),
+  bankName: optionalText(80),
+  receiptNo: optionalText(60),
+  draftKey: z.uuid({ error: "Reload the page and try again" }),
+});
+
+export type StudentPaymentInput = z.output<typeof studentPaymentSchema>;
+
 /** FR-4.5: money paid back. "withdraw" also ends the enrolment. */
 export const refundFormSchema = z
   .object({

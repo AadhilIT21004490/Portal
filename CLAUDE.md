@@ -10,7 +10,8 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Phase 3 (Registrations and students): done; e2e exit check passes on a phone viewport.
 - Phase 4 (Payments): done; e2e exit check passes. Set `CRON_SECRET` on Vercel for the nightly reminders.
 - Phase 5 (Classes, materials, notices): done; e2e exit check passes.
-- Next: Phase 6 (Student portal).
+- Phase 6 (Student portal): done; e2e exit check passes on a 360 px phone, plus student-isolation tests.
+- Next: Phase 7 (Mock Interview Program and assessments).
 
 ## Rules for every task
 
@@ -76,6 +77,14 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Notices: audience `all` / `course` / `batch` (a CHECK keeps the ids consistent). Recipients are users with an active enrolment in a live batch (`noticeRecipients()`).
 - Bulk emails (reschedules, notices) go out after the response through `later()` (`src/server/background.ts`); portal notifications are written first.
 - Student links point at `/portal/classes` and `/portal/notices`. Phase 6 builds those pages and widens read access to `class_material` and `notice_attachment`.
+
+## Student portal (Phase 6)
+
+- Portal pages load through `loadMyPortal()` (`src/app/(student)/portal/load.ts`): the signed-in student's own `portalData()` (`src/server/services/portal.ts`), which reuses `studentProfile()` and `listClasses()`, so money and classes match the admin views.
+- Views live in `src/components/portal/` and take `PortalLinks`. Admin "View as student" (`/admin/students/[id]/portal?tab=`) renders the same views read-only with `previewLinks()` (no upload, no edit forms).
+- File read rule "related" (`src/server/files-policy.ts`): admins always; students only after `STUDENT_CAN_READ` in `src/server/services/files.ts` confirms the record is theirs (own payment, a class of their active batch, their course syllabus, a notice that reaches them). New student-visible owner types need a rule there.
+- Pay & upload: receipts upload as `student_receipt_draft` under a browser draft key (rate-limited per student); `submitStudentPayment()` checks ownership, creates a pending payment, moves the receipts to `payment_receipt` and notifies admins.
+- Another student's ids behave like missing ones (404 or "not found"), never "forbidden".
 
 ## Conventions
 

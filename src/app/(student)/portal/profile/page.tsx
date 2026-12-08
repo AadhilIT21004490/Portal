@@ -1,7 +1,16 @@
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+import { PageHeader } from "@/components/layout/page-header";
+import { PortalProfile } from "@/components/portal/portal-profile";
+import { loadMyPortal } from "../load";
 
 export const metadata = { title: "Profile" };
 
-export default function Page() {
-  return <PagePlaceholder title="Profile" phase={6} requirements="FR-15.10" />;
+/** FR-15.10 */
+export default async function MyProfilePage() {
+  const { data } = await loadMyPortal();
+  return (
+    <>
+      <PageHeader title="Profile" />
+      <PortalProfile data={data} readOnly={false} />
+    </>
+  );
 }

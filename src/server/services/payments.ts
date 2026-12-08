@@ -16,10 +16,14 @@ import {
   netPaid,
   splitInstalments,
 } from "@/server/payments-math";
-import { notify } from "@/server/services/notifications";
+import { notify, notifyAdmins } from "@/server/services/notifications";
 import { currentRates } from "@/server/services/exchange-rates";
 import { colomboToday, instalmentStatus, reminderFor } from "@/server/status";
-import type { PaymentFormInput, RefundFormInput } from "@/server/validation/payments";
+import type {
+  PaymentFormInput,
+  RefundFormInput,
+  StudentPaymentInput,
+} from "@/server/validation/payments";
 
 /**
  * Payments, refunds and the money figures every view shares (FR-4.5, FR-7.x,
@@ -181,6 +185,78 @@ export async function recordPayment(
       confirmedAt: new Date(),
     },
   });
+}
+
+/**
+ * FR-15.4, FR-15.5: a student's Pay & upload. Only on their own active
+ * enrolment, with at least one receipt they uploaded under the draft key. The
+ * payment is pending (never counted as paid) until ACL confirms it; admins are
+ * notified, and the receipts move onto the payment.
+ */
+export async function submitStudentPayment(
+  ctx: RequestContext,
+  enrolmentId: string,
+  input: StudentPaymentInput,
+) {
+  const e = await prisma.enrolment.findFirst({
+    where: { id: enrolmentId, ...live, student: { userId: ctx.user.id, archivedAt: null } },
+    include: {
+      batch: { include: { course: true } },
+      student: true,
+      instalments: { where: live, orderBy: { number: "asc" } },
+    },
+  });
+  // Someone else's enrolment looks exactly like a missing one (NFR-1.3).
+  if (!e || e.status !== "active") throw new PaymentError("Enrolment not found");
+  if (input.instalmentNo && !e.instalments.some((i) => i.number === input.instalmentNo))
+    throw new PaymentError("That payment is not part of your plan");
+  const receipts = await prisma.file.findMany({
+    where: {
+      ownerType: "student_receipt_draft",
+      ownerId: input.draftKey,
+      uploadedById: ctx.user.id,
+      status: "ready",
+      ...live,
+    },
+    select: { id: true },
+  });
+  if (!receipts.length) throw new PaymentError("Attach your receipt (PDF or photo)");
+  const amounts = await lockAmounts(e.currency, { ...input, rateToLkr: null }).catch((err) => {
+    if (err instanceof PaymentError)
+      throw new PaymentError(
+        `We cannot take ${input.currency} payments yet. Choose ${e.currency}, or contact ACL.`,
+      );
+    throw err;
+  });
+  const payment = await ctx.db.$transaction(async (tx) => {
+    const p = await tx.payment.create({
+      data: {
+        enrolmentId,
+        instalmentNo: input.instalmentNo ?? null,
+        amount: input.amount,
+        currency: input.currency,
+        ...amounts,
+        paidOn: input.paidOn,
+        method: input.method,
+        bankName: input.bankName ?? null,
+        receiptNo: input.receiptNo ?? null,
+        status: "pending",
+        source: "student",
+      },
+    });
+    await tx.file.updateMany({
+      where: { id: { in: receipts.map((r) => r.id) } },
+      data: { ownerType: "payment_receipt", ownerId: p.id },
+    });
+    return p;
+  }, TX_OPTIONS);
+  await notifyAdmins({
+    type: "payment_upload",
+    title: `${e.student.fullName} uploaded a payment: ${formatMoney(input.amount, input.currency)}`,
+    body: `${e.batch.course.name} ${e.batch.code}`,
+    link: `/admin/courses/${e.batch.courseId}/${e.batchId}/payments`,
+  });
+  return payment;
 }
 
 async function livePayment(id: string) {

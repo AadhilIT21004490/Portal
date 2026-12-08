@@ -140,7 +140,10 @@ test("register on a phone, approve, receive sign-in and sign in (FR-16.x, FR-12.
     await p.getByLabel("Password").fill(password);
     await p.getByRole("button", { name: "Sign in" }).click();
     await p.waitForURL(/\/portal/, { waitUntil: "commit" });
-    await expect(p.getByText("Your ACL Academy portal")).toBeVisible();
+    await expect(p.getByText("Welcome back")).toBeVisible();
+    await expect(
+      p.getByRole("heading", { level: 2, name: new RegExp(`E2E Course ${course.code}`) }),
+    ).toBeVisible();
   } finally {
     await phone.close();
     await desk.close();
