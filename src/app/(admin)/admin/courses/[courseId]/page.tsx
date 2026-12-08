@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/money";
 import { requireAdmin } from "@/server/auth/guards";
 import { listBatches } from "@/server/services/batches";
 import { courseSummary } from "@/server/services/courses";
+import { studentCountsByBatch } from "@/server/services/students";
 import { syllabusCount } from "@/server/services/syllabus";
 import { createBatchAction } from "../actions";
 import { BatchDialog } from "../batch-dialog";
@@ -29,6 +30,7 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
     listBatches(course.id),
     syllabusCount(course.id),
   ]);
+  const counts = await studentCountsByBatch(batches.map((b) => b.id));
   const isBatch = course.grouping === "batch";
   const firstSection = workspaceSections(course.grouping, course.hasAssessments)[0]!.slug;
   const Word = isBatch ? "Batch" : "Session";
@@ -116,7 +118,7 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
               totalClasses={b.totalClasses ?? undefined}
               // Classes arrive in Phase 5; until then none are completed.
               classesCompleted={b.totalClasses ? 0 : undefined}
-              studentCount={0}
+              studentCount={counts.get(b.id) ?? 0}
             />
           ))}
         </div>

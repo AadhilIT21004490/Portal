@@ -67,10 +67,13 @@ model User {
   updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   archivedAt         DateTime? @map("archived_at") @db.Timestamptz(3)
 
-  authTokens    AuthToken[]
-  notifications Notification[]
-  auditEntries  AuditLog[]     @relation("AuditActor")
-  filesUploaded File[]         @relation("FileUploader")
+  authTokens           AuthToken[]
+  notifications        Notification[]
+  auditEntries         AuditLog[]     @relation("AuditActor")
+  filesUploaded        File[]         @relation("FileUploader")
+  student              Student?
+  paymentsConfirmed    Payment[]      @relation("PaymentConfirmer")
+  registrationsDecided Registration[] @relation("RegistrationDecider")
 
   @@map("users")
 }
@@ -241,8 +244,9 @@ model Course {
   updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
   archivedAt     DateTime?      @map("archived_at") @db.Timestamptz(3)
 
-  syllabus SyllabusItem[]
-  batches  Batch[]
+  syllabus      SyllabusItem[]
+  batches       Batch[]
+  registrations Registration[]
 
   @@map("courses")
 }
@@ -285,8 +289,195 @@ model Batch {
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   archivedAt       DateTime?   @map("archived_at") @db.Timestamptz(3)
 
-  course Course @relation(fields: [courseId], references: [id])
+  course        Course         @relation(fields: [courseId], references: [id])
+  enrolments    Enrolment[]
+  registrations Registration[]
 
   @@index([courseId])
   @@map("batches")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: registrations, students, enrolments (and the payment tables that
+// approving a registration fills; Phase 4 builds the payment screens)
+// ---------------------------------------------------------------------------
+
+enum RegistrationStatus {
+  new
+  approved
+  rejected
+
+  @@map("registration_status")
+}
+
+enum EnrolmentStatus {
+  active
+  withdrawn
+
+  @@map("enrolment_status")
+}
+
+enum PaymentStatus {
+  pending
+  confirmed
+  rejected
+
+  @@map("payment_status")
+}
+
+enum PaymentSource {
+  admin
+  student
+  registration
+
+  @@map("payment_source")
+}
+
+/// A submitted online registration (FR-12.1, FR-16.x). Applicants have no account.
+model Registration {
+  id           String             @id @default(uuid()) @db.Uuid
+  courseId     String             @map("course_id") @db.Uuid
+  batchId      String             @map("batch_id") @db.Uuid
+  /// Lower-case; one live registration per batch and email (FR-16.9, partial index).
+  email        String
+  fullName     String             @map("full_name")
+  /// Every answer from the form, validated (src/server/validation/registration.ts).
+  answers      Json
+  /// Random id the applicant's uploads were made under (files.owner_id until submit).
+  draftKey     String             @unique @map("draft_key") @db.Uuid
+  status       RegistrationStatus @default(new)
+  rejectReason String?            @map("reject_reason")
+  decidedById  String?            @map("decided_by") @db.Uuid
+  decidedAt    DateTime?          @map("decided_at") @db.Timestamptz(3)
+  studentId    String?            @map("student_id") @db.Uuid
+  ip           String?
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt   DateTime?          @map("archived_at") @db.Timestamptz(3)
+
+  course    Course   @relation(fields: [courseId], references: [id])
+  batch     Batch    @relation(fields: [batchId], references: [id])
+  decidedBy User?    @relation("RegistrationDecider", fields: [decidedById], references: [id])
+  student   Student? @relation(fields: [studentId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([batchId])
+  @@map("registrations")
+}
+
+/// A student or Mock Interview candidate (FR-4.x, FR-10.8). One per user; several enrolments (FR-4.7).
+model Student {
+  id                   String    @id @default(uuid()) @db.Uuid
+  userId               String    @unique @map("user_id") @db.Uuid
+  fullName             String    @map("full_name")
+  /// Lower-case; mirrors users.email.
+  email                String
+  whatsapp             String
+  country              String?
+  city                 String?
+  /// "working", "studying", "both" or "neither".
+  workStatus           String?   @map("work_status")
+  jobTitle             String?   @map("job_title")
+  company              String?
+  highestQualification String?   @map("highest_qualification")
+  heardFrom            String?   @map("heard_from")
+  /// Admin-only (NFR-1.7).
+  idType               String?   @map("id_type")
+  idNumber             String?   @map("id_number")
+  /// IANA zone, e.g. Asia/Dubai: mock times are also shown in it (NFR-5.4).
+  timezone             String?
+  targetRole           String?   @map("target_role")
+  experienceYears      Int?      @map("experience_years")
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt           DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  user          User           @relation(fields: [userId], references: [id])
+  enrolments    Enrolment[]
+  registrations Registration[]
+
+  @@index([fullName])
+  @@map("students")
+}
+
+/// A student in one batch or session, with their fee and plan (FR-4.7, FR-7.1, FR-7.4).
+model Enrolment {
+  id             String          @id @default(uuid()) @db.Uuid
+  studentId      String          @map("student_id") @db.Uuid
+  batchId        String          @map("batch_id") @db.Uuid
+  fee            Decimal         @db.Decimal(14, 2)
+  currency       String          @db.VarChar(3)
+  /// 1 = full, 2 = advance + final, 3 = three payments.
+  plan           Int
+  discountAmount Decimal         @default(0) @map("discount_amount") @db.Decimal(14, 2)
+  discountNote   String?         @map("discount_note")
+  /// Mock Interview Program: number of mocks bought (1 to 3).
+  mockPackage    Int?            @map("mock_package")
+  status         EnrolmentStatus @default(active)
+  registrationId String?         @unique @map("registration_id") @db.Uuid
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt     DateTime?       @map("archived_at") @db.Timestamptz(3)
+
+  student     Student      @relation(fields: [studentId], references: [id])
+  batch       Batch        @relation(fields: [batchId], references: [id])
+  instalments Instalment[]
+  payments    Payment[]
+
+  @@index([batchId])
+  @@index([studentId])
+  @@map("enrolments")
+}
+
+/// One instalment of an enrolment's plan (FR-7.1). Amounts add up to fee minus discount.
+model Instalment {
+  id          String    @id @default(uuid()) @db.Uuid
+  enrolmentId String    @map("enrolment_id") @db.Uuid
+  number      Int
+  label       String
+  amount      Decimal   @db.Decimal(14, 2)
+  /// Calendar date (DATE); null until set (O-5: default from the batch, editable per student).
+  dueDate     DateTime? @map("due_date") @db.Date
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  enrolment Enrolment @relation(fields: [enrolmentId], references: [id])
+
+  @@index([dueDate])
+  @@map("instalments")
+}
+
+/// A payment towards an enrolment (FR-7.2, FR-7.3, FR-7.7). Only confirmed payments count as paid.
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  enrolmentId   String        @map("enrolment_id") @db.Uuid
+  instalmentNo  Int?          @map("instalment_no")
+  amount        Decimal       @db.Decimal(14, 2)
+  currency      String        @db.VarChar(3)
+  /// Locked rate to LKR on the payment date (FR-7.3, NFR-5.2). 1 for LKR.
+  rateToLkr     Decimal       @map("rate_to_lkr") @db.Decimal(14, 6)
+  amountLkr     Decimal       @map("amount_lkr") @db.Decimal(14, 2)
+  /// The amount in the enrolment's currency, which is what counts towards its fee.
+  appliedAmount Decimal       @map("applied_amount") @db.Decimal(14, 2)
+  rateLockedAt  DateTime      @default(now()) @map("rate_locked_at") @db.Timestamptz(3)
+  paidOn        DateTime      @map("paid_on") @db.Date
+  method        String?
+  bankName      String?       @map("bank_name")
+  receiptNo     String?       @map("receipt_no")
+  status        PaymentStatus @default(pending)
+  source        PaymentSource
+  confirmedById String?       @map("confirmed_by") @db.Uuid
+  confirmedAt   DateTime?     @map("confirmed_at") @db.Timestamptz(3)
+  reviewNote    String?       @map("review_note")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt    DateTime?     @map("archived_at") @db.Timestamptz(3)
+
+  enrolment   Enrolment @relation(fields: [enrolmentId], references: [id])
+  confirmedBy User?     @relation("PaymentConfirmer", fields: [confirmedById], references: [id])
+
+  @@index([enrolmentId])
+  @@index([status, paidOn])
+  @@map("payments")
 }

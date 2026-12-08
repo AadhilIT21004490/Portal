@@ -14,7 +14,7 @@ import { changedFields, toAuditJson } from "@/server/audit/redact";
  *   src/server/auth/guards.ts hand this out as `ctx.db`.
  */
 
-/** Models whose writes are audited. Later phases add Student, Enrolment, Payment, Refund, Expense. */
+/** Models whose writes are audited (FR-7.8, NFR-7.1). Later phases add Refund, Expense. */
 export const AUDITED_MODELS = new Set<string>([
   "User",
   "Setting",
@@ -23,6 +23,11 @@ export const AUDITED_MODELS = new Set<string>([
   "Course",
   "SyllabusItem",
   "Batch",
+  "Registration",
+  "Student",
+  "Enrolment",
+  "Instalment",
+  "Payment",
 ]);
 
 /** Rows that may be removed outright: they hold no business data. */
@@ -170,6 +175,12 @@ export function dbAs(actor: AuditActor) {
 export type Db = ReturnType<typeof dbAs>;
 
 /** True for a unique-index violation (e.g. a duplicate course code that slipped past the check). */
+/**
+ * Interactive transactions: every audited write adds an audit row, and the
+ * database is a remote pooler, so the 5 s Prisma default is too tight.
+ */
+export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
+
 export function isUniqueViolation(e: unknown): boolean {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 }

@@ -1,8 +1,11 @@
 import "server-only";
 import type { CourseTone } from "@/components/kit/tones";
 import { Prisma } from "@/generated/prisma/client";
+import { fromCents, toCents } from "@/lib/money";
 import type { RequestContext } from "@/server/auth/guards";
 import { isUniqueViolation, prisma } from "@/server/db";
+import { subtractMoney } from "@/server/payments-math";
+import { studentCountsByBatch } from "@/server/services/students";
 import type { CourseInput } from "@/server/validation/courses";
 
 /** Courses (FR-2.1, FR-2.5, FR-3.1). Only src/server touches the database. */
@@ -22,8 +25,8 @@ export async function getCourse(id: string) {
 export type CourseRow = NonNullable<Awaited<ReturnType<typeof getCourse>>>;
 
 /**
- * One dashboard tile per course (FR-2.1). Student and overdue counts come from
- * enrolments and instalments, which Phases 3 and 4 add; until then they are 0.
+ * One dashboard tile per course (FR-2.1). Overdue counts need instalment due
+ * dates, which Phase 4 sets; until then they are 0.
  */
 export async function dashboardTiles() {
   const courses = await prisma.course.findMany({
@@ -32,11 +35,12 @@ export async function dashboardTiles() {
     include: {
       batches: {
         where: live,
-        select: { code: true, status: true, startDate: true },
+        select: { id: true, code: true, status: true, startDate: true },
         orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
       },
     },
   });
+  const counts = await studentCountsByBatch(courses.flatMap((c) => c.batches.map((b) => b.id)));
   return courses.map((c) => ({
     id: c.id,
     name: c.name,
@@ -45,23 +49,46 @@ export async function dashboardTiles() {
     grouping: c.grouping,
     groupCount: c.batches.length,
     runningGroups: c.batches.filter((b) => b.status === "running").map((b) => b.code),
-    studentCount: 0,
+    studentCount: c.batches.reduce((n, b) => n + (counts.get(b.id) ?? 0), 0),
     overdueCount: 0,
   }));
 }
 
 /**
- * Course page summary boxes (FR-3.1). Money totals are in the course currency
- * and come from enrolments and confirmed payments (Phase 4); until then 0.
+ * Course page summary boxes (FR-3.1), in the course currency. Sums run in SQL
+ * (NFR-5.1): net fee = fees minus discounts of active enrolments; paid =
+ * confirmed payments counted in the enrolment currency.
  */
 export async function courseSummary(course: CourseRow) {
-  const batchCount = await prisma.batch.count({ where: { courseId: course.id, ...live } });
+  const enrolmentWhere = {
+    ...live,
+    status: "active" as const,
+    batch: { courseId: course.id, ...live },
+  };
+  const [batchCount, studentCount, fees, paid] = await Promise.all([
+    prisma.batch.count({ where: { courseId: course.id, ...live } }),
+    prisma.enrolment.count({ where: enrolmentWhere }),
+    prisma.enrolment.aggregate({
+      where: enrolmentWhere,
+      _sum: { fee: true, discountAmount: true },
+    }),
+    prisma.payment.aggregate({
+      where: { ...live, status: "confirmed", enrolment: enrolmentWhere },
+      _sum: { appliedAmount: true },
+    }),
+  ]);
+  const totalFee = subtractMoney(
+    (fees._sum.fee ?? "0").toString(),
+    (fees._sum.discountAmount ?? "0").toString(),
+  );
+  const paidSum = (paid._sum.appliedAmount ?? "0").toString();
+  const outstanding = subtractMoney(totalFee, paidSum);
   return {
     batchCount,
-    studentCount: 0,
-    totalFee: "0.00",
-    paid: "0.00",
-    outstanding: "0.00",
+    studentCount,
+    totalFee,
+    paid: fromCents(toCents(paidSum)),
+    outstanding: toCents(outstanding) < 0n ? "0.00" : outstanding,
   };
 }
 

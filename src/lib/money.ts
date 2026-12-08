@@ -54,3 +54,10 @@ export function parseMoneyInput(text: string): string | null {
   const whole = m[1]!.replace(/^0+(?=\d)/, "");
   return `${whole}.${(m[2] ?? "").padEnd(2, "0")}`;
 }
+
+/** Whole cents -> "1234.50" (the inverse of toCents, for writing NUMERIC columns). */
+export function fromCents(cents: bigint): string {
+  const negative = cents < 0n;
+  const abs = negative ? -cents : cents;
+  return `${negative ? "-" : ""}${abs / 100n}.${(abs % 100n).toString().padStart(2, "0")}`;
+}

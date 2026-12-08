@@ -27,6 +27,11 @@ export const FILE_KINDS = {
       "zip",
     ],
   },
+  /** CVs and case study reports from mock interview candidates (FR-12.3). */
+  document: {
+    maxBytes: 10 * MB,
+    extensions: ["pdf", "doc", "docx"],
+  },
   /** Payment receipts (FR-15.4, FR-16.6). */
   receipt: {
     maxBytes: 10 * MB,

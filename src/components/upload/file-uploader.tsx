@@ -64,6 +64,10 @@ export function FileUploader({
   existingCount = 0,
   label,
   onUploaded,
+  presignUrl = "/api/uploads/presign",
+  completeUrl = "/api/uploads/complete",
+  completeExtra,
+  hideDone = false,
 }: {
   ownerType: string;
   ownerId?: string | null;
@@ -72,6 +76,13 @@ export function FileUploader({
   existingCount?: number;
   label?: string;
   onUploaded?: (file: UploadedFile) => void | Promise<void>;
+  /** Public registration uploads use their own endpoints (no sign-in). */
+  presignUrl?: string;
+  completeUrl?: string;
+  /** Extra fields for the complete call, e.g. the draft key. */
+  completeExtra?: Record<string, string>;
+  /** Drop finished rows from this list when the parent shows uploaded files itself. */
+  hideDone?: boolean;
 }) {
   const [items, setItems] = React.useState<Item[]>([]);
   const update = (key: string, patch: Partial<Item>) =>
@@ -85,7 +96,7 @@ export function FileUploader({
         fileId: string;
         uploadUrl: string;
         headers: Record<string, string>;
-      }>("/api/uploads/presign", {
+      }>(presignUrl, {
         ownerType,
         ownerId: ownerId ?? null,
         name: file.name,
@@ -94,8 +105,12 @@ export function FileUploader({
       await putWithProgress(start.uploadUrl, file, start.headers, (p) =>
         update(key, { progress: p }),
       );
-      const done = await postJson<UploadedFile>("/api/uploads/complete", { fileId: start.fileId });
-      update(key, { state: "done", progress: 100 });
+      const done = await postJson<UploadedFile>(completeUrl, {
+        fileId: start.fileId,
+        ...completeExtra,
+      });
+      if (hideDone) setItems((prev) => prev.filter((i) => i.key !== key));
+      else update(key, { state: "done", progress: 100 });
       await onUploaded?.(done);
     } catch (e) {
       update(key, { state: "error", error: e instanceof Error ? e.message : "Upload failed" });

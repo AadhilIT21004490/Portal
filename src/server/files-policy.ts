@@ -10,11 +10,13 @@ export interface FileOwnerRule {
   /** Allow-list and size limit from src/lib/files.ts. */
   kind: FileKind;
   maxFiles: number;
-  upload: "admin";
+  /** "applicant": the public registration form, with no account (FR-16.6, FR-12.3). */
+  upload: "admin" | "applicant";
   /** "admin": admins only. Later: "batch", "owner" for student-visible files. */
   read: "admin" | "any_signed_in";
-  /** "required": every file belongs to a record (ownerId), checked to exist before upload. */
-  owner: "none" | "required";
+  /** "required": every file belongs to a record (ownerId), checked to exist before upload.
+   *  "draft": uploaded before the record exists, under a random draft key; moved to the record on submit. */
+  owner: "none" | "required" | "draft";
 }
 
 export const FILE_OWNER_RULES: Record<string, FileOwnerRule> = {
@@ -34,15 +36,44 @@ export const FILE_OWNER_RULES: Record<string, FileOwnerRule> = {
     read: "admin",
     owner: "required",
   },
+  /** Registration receipts, 1 to 3 (FR-16.6). Admin-only to read. */
+  registration_receipt: {
+    kind: "receipt",
+    maxFiles: 3,
+    upload: "applicant",
+    read: "admin",
+    owner: "draft",
+  },
+  /** Mock Interview candidate CV (FR-12.3). */
+  registration_cv: {
+    kind: "document",
+    maxFiles: 1,
+    upload: "applicant",
+    read: "admin",
+    owner: "draft",
+  },
+  /** Mock Interview case study reports (FR-12.3). */
+  registration_case_study: {
+    kind: "document",
+    maxFiles: 3,
+    upload: "applicant",
+    read: "admin",
+    owner: "draft",
+  },
 };
 
 export function ownerRule(ownerType: string): FileOwnerRule | null {
   return Object.hasOwn(FILE_OWNER_RULES, ownerType) ? FILE_OWNER_RULES[ownerType]! : null;
 }
 
+/** Signed-in uploads. Applicant uploads go through canApplicantUpload instead. */
 export function canUpload(role: "admin" | "student", ownerType: string): boolean {
   const rule = ownerRule(ownerType);
   return !!rule && rule.upload === role;
+}
+
+export function canApplicantUpload(ownerType: string): boolean {
+  return ownerRule(ownerType)?.upload === "applicant";
 }
 
 export function canRead(role: "admin" | "student", ownerType: string): boolean {

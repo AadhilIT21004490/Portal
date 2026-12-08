@@ -18,3 +18,5 @@ export * from "./stack-table";
 export * from "./form-dialog";
 export * from "./confirm-dialog";
 export { Toaster, toast } from "@/components/ui/toaster";
+export * from "./pager";
+export * from "./copy-button";

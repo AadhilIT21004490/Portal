@@ -4,7 +4,10 @@ import { Card } from "@/components/ui/card";
 import { BATCH_STATUS_LABELS, PLAN_LABELS } from "@/lib/courses";
 import { formatClockTime, formatDay, toDateInputValue } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { CopyButton } from "@/components/kit";
 import { requireAdmin } from "@/server/auth/guards";
+import { env } from "@/server/env";
+import { registrationPath } from "@/server/services/registrations";
 import { syllabusCount } from "@/server/services/syllabus";
 import { loadBatch } from "../../../load";
 import type { BatchCourseInfo, BatchValues } from "../../../form-values";
@@ -52,6 +55,7 @@ export default async function BatchSettingsPage({
     .filter((t): t is string => !!t)
     .map(formatClockTime)
     .join(" – ");
+  const regUrl = `${env().APP_URL}${registrationPath(course, batch.code)}`;
   const rows: [string, React.ReactNode][] = [
     ["Code", batch.code],
     ["Status", BATCH_STATUS_LABELS[batch.status]],
@@ -66,6 +70,24 @@ export default async function BatchSettingsPage({
           ["Default payment plan", PLAN_LABELS[batch.defaultPlan ?? course.defaultPlan]],
         ] as [string, React.ReactNode][])
       : []),
+    [
+      "Registration link",
+      batch.status === "completed" ? (
+        "Closed (the " + Word.toLowerCase() + " is completed)"
+      ) : (
+        <span key="reg" className="flex flex-wrap items-center gap-2">
+          <a
+            href={regUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all text-primary hover:underline"
+          >
+            {regUrl}
+          </a>
+          <CopyButton text={regUrl} />
+        </span>
+      ),
+    ],
     [
       "WhatsApp group",
       batch.whatsappGroupUrl ? (

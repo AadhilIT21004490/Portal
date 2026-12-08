@@ -102,3 +102,77 @@ export async function archiveCourseByCode(code: string) {
     ]);
   }
 }
+
+/** A throwaway class course with one upcoming batch, open for registration. */
+export async function createTestCourse() {
+  const code = `E3-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  const courseId = randomUUID();
+  const batchId = randomUUID();
+  await pool.query(
+    `INSERT INTO courses (id, name, code, currency, default_fee, default_plan, plans_allowed, grouping, type, colour, updated_at)
+     VALUES ($1, $2, $3, 'LKR', 90000, 2, ARRAY[1,2,3], 'batch', 'standard', 'navy', now())`,
+    [courseId, `E2E Course ${code}`, code],
+  );
+  await pool.query(
+    `INSERT INTO batches (id, course_id, code, status, fee, default_plan, updated_at)
+     VALUES ($1, $2, 'B1', 'upcoming', 90000, 2, now())`,
+    [batchId, courseId],
+  );
+  return { courseId, batchId, code, batchCode: "B1" };
+}
+
+/** Clear registration rate limits shared by local runs. */
+export async function resetRegistrationRateLimits() {
+  await pool.query(`DELETE FROM rate_limits WHERE key LIKE 'reg:%'`);
+}
+
+/** The newest email to an address from the dev outbox (EMAIL_OUTBOX_DIR in playwright.config.ts). */
+export async function waitForEmail(to: string, subject: RegExp, timeoutMs = 20_000) {
+  const { readFile } = await import("node:fs/promises");
+  const file = "test-results/outbox/outbox.jsonl";
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const text = await readFile(file, "utf8").catch(() => "");
+    const hit = text
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l) as { to: string; subject: string; text: string })
+      .reverse()
+      .find((m) => m.to === to && subject.test(m.subject));
+    if (hit) return hit;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`No email to ${to} matching ${subject}`);
+}
+
+/** Archive what a registration test created: the student's user, student, enrolment and registration. */
+export async function archiveApplicant(email: string) {
+  await pool.query(
+    `UPDATE enrolments SET archived_at = now(), updated_at = now()
+     WHERE student_id IN (SELECT id FROM students WHERE email = $1) AND archived_at IS NULL`,
+    [email],
+  );
+  await pool.query(
+    `UPDATE students SET archived_at = now(), updated_at = now() WHERE email = $1 AND archived_at IS NULL`,
+    [email],
+  );
+  await pool.query(
+    `UPDATE registrations SET archived_at = now(), updated_at = now() WHERE email = $1 AND archived_at IS NULL`,
+    [email],
+  );
+  await pool.query(
+    `UPDATE users SET archived_at = now(), active = false, updated_at = now() WHERE email = $1 AND archived_at IS NULL`,
+    [email],
+  );
+}
+
+/** page.goto that retries once when the dev server's Fast Refresh reload aborts the first try. */
+export async function gotoStable(page: Page, url: string) {
+  try {
+    await page.goto(url);
+  } catch (e) {
+    if (!String(e).includes("ERR_ABORTED")) throw e;
+    await page.waitForTimeout(1000);
+    await page.goto(url);
+  }
+}

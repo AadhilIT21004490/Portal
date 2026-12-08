@@ -6,6 +6,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/layout/page-header";
 import { requireAdmin } from "@/server/auth/guards";
 import { dashboardTiles } from "@/server/services/courses";
+import { registrationCounts } from "@/server/services/registrations";
 
 export const metadata = { title: "Dashboard" };
 
@@ -21,7 +22,7 @@ function Empty({ icon: Icon, text }: { icon: typeof LayoutGrid; text: string }) 
 /** Dashboard (FR-2.x): course tiles from Phase 2; payments, finance and alerts in phases 4, 7 and 8. */
 export default async function AdminDashboard() {
   await requireAdmin();
-  const tiles = await dashboardTiles();
+  const [tiles, regCounts] = await Promise.all([dashboardTiles(), registrationCounts()]);
   return (
     <>
       <PageHeader
@@ -74,10 +75,27 @@ export default async function AdminDashboard() {
         </Card>
         <Card>
           <CardTitle>Alerts</CardTitle>
-          <Empty
-            icon={BellRing}
-            text="New uploads, registrations, overdue instalments and reports."
-          />
+          {regCounts.new > 0 ? (
+            <ul className="mt-3 grid gap-2 text-sm">
+              <li>
+                <Link
+                  href="/admin/registrations"
+                  className="flex items-center justify-between gap-3 rounded-xl bg-primary-50 px-4 py-3 font-medium text-primary-800 hover:bg-primary-100"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <BellRing className="size-4" aria-hidden />
+                    {regCounts.new} new registration{regCounts.new === 1 ? "" : "s"} to review
+                  </span>
+                  <span aria-hidden>→</span>
+                </Link>
+              </li>
+            </ul>
+          ) : (
+            <Empty
+              icon={BellRing}
+              text="Nothing needs you now. New registrations show here; uploads and overdue instalments follow in later phases."
+            />
+          )}
         </Card>
         <Card>
           <CardTitle>Coming up</CardTitle>

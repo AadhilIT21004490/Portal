@@ -7,6 +7,8 @@ export default defineConfig({
   // Dev server compiles each route on first visit.
   expect: { timeout: 20_000 },
   fullyParallel: false,
+  // One worker: tests share one database and its rate-limit counters, which each test resets.
+  workers: 1,
   retries: 0,
   reporter: [["list"]],
   use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3100", trace: "retain-on-failure" },
@@ -18,5 +20,7 @@ export default defineConfig({
         url: "http://localhost:3100/login",
         reuseExistingServer: true,
         timeout: 120_000,
+        // Emails go to this file instead of the console, so tests can read sign-in links.
+        env: { EMAIL_OUTBOX_DIR: "test-results/outbox" },
       },
 });

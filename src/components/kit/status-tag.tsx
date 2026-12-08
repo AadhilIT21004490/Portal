@@ -16,6 +16,7 @@ const TONES: Record<StatusTone, string> = {
 const STATUS_TONES: Record<string, StatusTone> = {
   paid: "success",
   confirmed: "success",
+  approved: "success",
   sent: "success",
   marked: "success",
   completed: "success",

@@ -7,7 +7,8 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Phase 0 (Foundation): done, except staging deploy (needs ACL's GitHub, Vercel, Sentry accounts).
 - Phase 1 (Auth, roles, schema core): done. Migrated on the dev Supabase project; e2e exit check passes.
 - Phase 2 (Courses, batches, dashboard tiles): done; e2e exit check passes. Launch-course details to confirm are listed in `prisma/seed-data/launch-courses.ts`.
-- Next: Phase 3 (Registrations and students).
+- Phase 3 (Registrations and students): done; e2e exit check passes on a phone viewport.
+- Next: Phase 4 (Payments).
 
 ## Rules for every task
 
@@ -43,6 +44,17 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Long forms submit through `onSubmit` (as `FormDialog` and `CourseForm` do), not `<form action>`: React 19 resets the form after an action, losing input on a validation error.
 - DATE columns (batch dates, later due dates) arrive as UTC midnight: show them with `formatDay()`, read inputs with `parseDateInput()`. Class times are "HH:MM" Sri Lanka wall-clock strings.
 - Upload owners that belong to a record use `owner: "required"` in `FILE_OWNER_RULES` plus an `OWNER_EXISTS` check in `src/server/services/files.ts`.
+
+## Registrations and students (Phase 3)
+
+- Public registration lives under `/register` (`slugify(course.code)/slugify(batch.code)`; sessions at `/register/mock-interview/[session]`). `submitRegistrationAction` is the one public Server Action: Turnstile, rate limit and the open-batch check stand in for `requireAdmin()`.
+- Applicant uploads use a browser-made `draftKey` as `files.owner_id` (`owner: "draft"` rules, `/api/register/uploads/*`); submit moves them to the registration id.
+- `enrolStudent()` (`src/server/services/enrolments.ts`) is the only way to create an enrolment: it finds or creates the student, splits instalments, records an optional confirmed first payment and emails access. Approve and "Add student" both use it.
+- Payment maths is in `src/server/payments-math.ts` (cents as bigint); instalment status in `src/server/status.ts`. `payments.applied_amount` is the amount in the enrolment currency; a trigger locks the rate and amounts of confirmed payments.
+- Interactive transactions pass `TX_OPTIONS` (`src/server/db.ts`): audited writes plus a remote pooler outrun Prisma's 5 s default.
+- Exports go through `src/server/exports.ts` (formula-injection guard) and are audited.
+- Without `RESEND_API_KEY`, setting `EMAIL_OUTBOX_DIR` makes emails append to `outbox.jsonl`; e2e reads sign-in links from it.
+- E2E runs on one worker (shared database and rate limits). Dev-server first-compile reloads can make runs flaky; for a reliable run use a production build: `NEXT_DIST_DIR=.next-build npm run build`, then `NEXT_DIST_DIR=.next-build EMAIL_OUTBOX_DIR=test-results/outbox npx next start -p 3100`, then `E2E_BASE_URL=http://localhost:3100 npm run test:e2e`. `.next-build` leaves `npm run dev`'s `.next` alone.
 
 ## Conventions
 

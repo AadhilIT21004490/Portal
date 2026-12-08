@@ -18,7 +18,7 @@ export interface TemplateDefinition extends EmailTemplate {
   phase: number;
 }
 
-export const EMAIL_TEMPLATES = {
+const DEFINITIONS = {
   admin_invite: {
     label: "Admin invitation",
     phase: 1,
@@ -42,6 +42,44 @@ export const EMAIL_TEMPLATES = {
     actionLabel: "Set your password",
     subject: "Your ACL Academy portal access",
     body: "Hello {{name}},\n\nWelcome to {{course}} ({{batch}}). Your registration has been approved.\n\nYour username is {{email}}. Set your password with the button below; the link works for 3 days.",
+  },
+  enrolment_added: {
+    label: "Added to another course (existing student)",
+    phase: 3,
+    vars: ["name", "course", "batch", "email", "action_url"],
+    actionLabel: "Sign in",
+    subject: "You are enrolled in {{course}} ({{batch}})",
+    body: "Hello {{name}},\n\nYou are now enrolled in {{course}} ({{batch}}). It appears in your ACL Academy portal next to your other courses.\n\nSign in with your usual email, {{email}}, and password.",
+  },
+  registration_received: {
+    label: "Registration received (to the applicant)",
+    phase: 3,
+    vars: ["name", "course", "batch"],
+    subject: "We received your registration for {{course}}",
+    body: "Hello {{name}},\n\nThank you for registering for {{course}} ({{batch}}). We will check your details and payment, and email you your portal access once your registration is approved.\n\nIf anything needs correcting, reply to this email or contact us on WhatsApp.",
+  },
+  registration_admin: {
+    label: "New registration (to ACL)",
+    phase: 3,
+    vars: ["name", "course", "batch", "email", "whatsapp", "action_url"],
+    actionLabel: "Open the registration",
+    subject: "New registration: {{name}}, {{course}} {{batch}}",
+    body: "{{name}} has registered for {{course}} ({{batch}}).\n\nEmail: {{email}}\nWhatsApp: {{whatsapp}}\n\nCheck the answers and receipt, then approve or reject it in the Registrations inbox.",
+  },
+  registration_rejected: {
+    label: "Registration not approved",
+    phase: 3,
+    vars: ["name", "course", "batch", "reason"],
+    subject: "About your registration for {{course}}",
+    body: "Hello {{name}},\n\nWe could not approve your registration for {{course}} ({{batch}}).\n\nReason: {{reason}}\n\nPlease contact us on WhatsApp or reply to this email and we will help you.",
+  },
+  balance_reminder: {
+    label: "Balance payment reminder",
+    phase: 3,
+    vars: ["name", "course", "batch", "balance", "action_url"],
+    actionLabel: "Pay and upload receipt",
+    subject: "Balance payment reminder: {{course}} {{batch}}",
+    body: "Hello {{name}},\n\nA friendly reminder that your balance for {{course}} ({{batch}}) is {{balance}}.\n\nPlease pay and upload your receipt in the portal, or contact us on WhatsApp if you have already paid.",
   },
   class_rescheduled: {
     label: "Class rescheduled",
@@ -109,7 +147,10 @@ export const EMAIL_TEMPLATES = {
   },
 } satisfies Record<string, TemplateDefinition>;
 
-export type EmailTemplateKey = keyof typeof EMAIL_TEMPLATES;
+/** Widened so every template exposes the optional fields (e.g. actionLabel). */
+export const EMAIL_TEMPLATES: Record<keyof typeof DEFINITIONS, TemplateDefinition> = DEFINITIONS;
+
+export type EmailTemplateKey = keyof typeof DEFINITIONS;
 
 export function isTemplateKey(key: string): key is EmailTemplateKey {
   return key in EMAIL_TEMPLATES;

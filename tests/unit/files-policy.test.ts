@@ -34,3 +34,22 @@ describe("syllabus materials (FR-5.2)", () => {
     expect(canRead("student", "syllabus_material")).toBe(false);
   });
 });
+
+describe("applicant uploads (FR-16.6, FR-12.3)", () => {
+  it("only registration files take uploads without signing in", async () => {
+    const { canApplicantUpload } = await import("@/server/files-policy");
+    expect(canApplicantUpload("registration_receipt")).toBe(true);
+    expect(canApplicantUpload("registration_cv")).toBe(true);
+    expect(canApplicantUpload("registration_case_study")).toBe(true);
+    expect(canApplicantUpload("policy_document")).toBe(false);
+    expect(canApplicantUpload("syllabus_material")).toBe(false);
+    expect(canApplicantUpload("__proto__")).toBe(false);
+  });
+
+  it("registration files are readable by admins only", () => {
+    expect(canRead("admin", "registration_receipt")).toBe(true);
+    expect(canRead("student", "registration_receipt")).toBe(false);
+    expect(canUpload("student", "registration_cv")).toBe(false);
+    expect(canUpload("admin", "registration_cv")).toBe(false);
+  });
+});

@@ -1,4 +1,6 @@
 import "server-only";
+import { appendFile, mkdir } from "node:fs/promises";
+import path from "node:path";
 import { Resend } from "resend";
 import { env } from "@/server/env";
 import { getContact, getEmailTemplate } from "@/server/services/settings";
@@ -12,6 +14,15 @@ import { renderEmail, type EmailTemplateKey, type RenderedEmail } from "./templa
 export async function sendEmail(to: string, email: RenderedEmail): Promise<void> {
   const { RESEND_API_KEY, EMAIL_FROM } = env();
   if (!RESEND_API_KEY) {
+    // End-to-end tests read emails from this file. Only test runs set it
+    // (playwright.config.ts, or by hand for a production-build e2e run).
+    const outbox = process.env.EMAIL_OUTBOX_DIR;
+    if (outbox) {
+      await mkdir(outbox, { recursive: true });
+      const line = { to, subject: email.subject, text: email.text, at: new Date().toISOString() };
+      await appendFile(path.join(outbox, "outbox.jsonl"), `${JSON.stringify(line)}\n`);
+      return;
+    }
     if (process.env.NODE_ENV === "production") throw new Error("RESEND_API_KEY is not set");
     console.info(`\n[email] to=${to}\nsubject: ${email.subject}\n${email.text}\n`);
     return;

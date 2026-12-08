@@ -4,7 +4,14 @@ import { z } from "zod";
 import { checkFiles, extensionOf } from "@/lib/files";
 import type { RequestContext } from "@/server/auth/guards";
 import { prisma, writeAudit } from "@/server/db";
-import { canRead, canUpload, ownerRule, storageKeyFor } from "@/server/files-policy";
+import {
+  canApplicantUpload,
+  canRead,
+  canUpload,
+  ownerRule,
+  storageKeyFor,
+} from "@/server/files-policy";
+import { hitRateLimit } from "@/server/rate-limit";
 import { objectSize, presignGet, presignPut } from "@/server/storage/s3";
 
 /** Browser-direct uploads with presigned URLs (NFR-1.5, NFR-2.3). */
@@ -136,4 +143,105 @@ export async function fileDownloadUrl(ctx: RequestContext, fileId: string, inlin
 export async function getFileMeta(fileId: string) {
   const file = await prisma.file.findUnique({ where: { id: fileId } });
   return file && !file.archivedAt && file.status === "ready" ? file : null;
+}
+
+// ---------------------------------------------------------------------------
+// Applicant uploads (public registration form, FR-16.6, FR-12.3)
+// ---------------------------------------------------------------------------
+
+export const publicPresignSchema = z.object({
+  ownerType: z.string().min(1).max(50),
+  /** The form's random draft key; files stay under it until the form is submitted. */
+  ownerId: z.uuid(),
+  name: z.string().trim().min(1).max(200),
+  size: z.number().int().positive(),
+});
+
+/**
+ * Presign an upload for someone with no account. Limits: 30 uploads per IP per
+ * hour, the owner type's file count per draft, and no uploads to a draft that
+ * was already submitted.
+ */
+export async function startApplicantUpload(
+  input: z.infer<typeof publicPresignSchema>,
+  ip: string | null,
+) {
+  const data = publicPresignSchema.parse(input);
+  const rule = ownerRule(data.ownerType);
+  if (!rule || !canApplicantUpload(data.ownerType))
+    throw new UploadRejected("You cannot upload files here");
+  if (!(await hitRateLimit(`reg:upload:${ip ?? "unknown"}`, 30, 60 * 60)))
+    throw new UploadRejected("Too many uploads from this network. Try again in an hour.");
+  if (await prisma.registration.findUnique({ where: { draftKey: data.ownerId } }))
+    throw new UploadRejected("This form was already submitted");
+
+  // Count pending uploads too, so a draft cannot pile up abandoned objects.
+  const existing = await prisma.file.count({
+    where: { ownerType: data.ownerType, ownerId: data.ownerId, archivedAt: null },
+  });
+  const { rejected } = checkFiles(
+    [{ name: data.name, size: data.size }],
+    rule.kind,
+    existing,
+    rule.maxFiles,
+  );
+  if (rejected.length) throw new UploadRejected(rejected[0]!.reason);
+
+  const mime = MIME_BY_EXT[extensionOf(data.name)] ?? "application/octet-stream";
+  const id = randomUUID();
+  const storageKey = storageKeyFor(data.ownerType, id, data.name);
+  const uploadUrl = await presignPut(storageKey, mime, data.size);
+  await prisma.file.create({
+    data: {
+      id,
+      ownerType: data.ownerType,
+      ownerId: data.ownerId,
+      kind: "file",
+      status: "pending",
+      storageKey,
+      name: data.name,
+      mime,
+      size: data.size,
+    },
+  });
+  return { fileId: id, uploadUrl, headers: { "Content-Type": mime } };
+}
+
+/** Find an applicant's own file: it must sit under their draft key and not be submitted yet. */
+async function applicantFile(fileId: string, draftKey: string) {
+  const file = await prisma.file.findUnique({ where: { id: fileId } });
+  if (
+    !file ||
+    file.ownerId !== draftKey ||
+    file.uploadedById !== null ||
+    file.archivedAt ||
+    !canApplicantUpload(file.ownerType)
+  )
+    throw new UploadRejected("Upload not found");
+  return file;
+}
+
+export async function finishApplicantUpload(fileId: string, draftKey: string, ip: string | null) {
+  const file = await applicantFile(fileId, draftKey);
+  if (file.status !== "pending" || !file.storageKey) throw new UploadRejected("Upload not found");
+  const size = await objectSize(file.storageKey);
+  if (size === null || size !== file.size)
+    throw new UploadRejected("The file did not finish uploading");
+  const ready = await prisma.file.update({ where: { id: fileId }, data: { status: "ready" } });
+  await writeAudit(
+    { userId: null, ip },
+    {
+      action: "upload",
+      entity: "File",
+      entityId: ready.id,
+      after: { ownerType: ready.ownerType, name: ready.name },
+    },
+  );
+  return { id: ready.id, name: ready.name, size: ready.size };
+}
+
+/** The applicant removes a file they uploaded by mistake (archived, never deleted). */
+export async function discardApplicantUpload(fileId: string, draftKey: string) {
+  await applicantFile(fileId, draftKey);
+  await prisma.file.update({ where: { id: fileId }, data: { archivedAt: new Date() } });
 }
