@@ -20,7 +20,7 @@ export function PortalHome({ data, links }: { data: PortalData; links: PortalLin
         <p className="text-sm text-primary-100">Welcome back</p>
         <h1 className="mt-1 text-2xl font-semibold">{first}</h1>
         <div className="mt-5 rounded-xl bg-white/10 p-4">
-          <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-accent uppercase">
+          <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-accent-200 uppercase">
             <CalendarClock className="size-4" aria-hidden /> Next up
           </p>
           {next ? (

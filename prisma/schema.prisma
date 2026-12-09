@@ -7,6 +7,8 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+  // NFR-2.1: nested includes load in one SQL query (LATERAL joins), not one round trip per level.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
@@ -165,6 +167,7 @@ model File {
   uploadedBy User? @relation("FileUploader", fields: [uploadedById], references: [id])
 
   @@index([ownerType, ownerId])
+  @@index([uploadedById])
   @@map("files")
 }
 
@@ -376,6 +379,7 @@ model Registration {
 
   @@index([status, createdAt])
   @@index([batchId])
+  @@index([studentId])
   @@map("registrations")
 }
 

@@ -13,7 +13,8 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Phase 6 (Student portal): done; e2e exit check passes on a 360 px phone, plus student-isolation tests.
 - Phase 7 (Mock Interview Program and assessments): done; e2e exit check passes, plus an assessments test on a 360 px phone.
 - Phase 8 (Finance): done; e2e exit check matches hand-worked figures for a test month, including the Excel and PDF exports.
-- Next: Phase 9 (Hardening and data protection). `npm audit` reports issues in prisma, exceljs and next to review there.
+- Phase 9 (Hardening and data protection): done; security, privacy, LCP and accessibility checks pass. Still to do on the server: the 100-user load test and the first restore drill (docs/OPERATIONS.md).
+- Next: Phase 10 (UAT, data migration, launch).
 
 ## Rules for every task
 
@@ -106,6 +107,17 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Tax and totals use the bigint maths in `src/server/finance-math.ts`. `taxOn()` taxes positive profit only, rounded half up; it returns null while Settings has no tax rate (O-1). Monthly tax is on each month's own profit. Years are calendar years.
 - Expenses: the 12 categories are in `src/lib/finance.ts`. Amount, currency, rate and LKR value are locked by the `expenses_lock_rate` trigger, so edits change details only; to fix the money, archive the expense and add it again. Receipts use `expense_receipt` (admin only).
 - Exports: `/api/exports/finance?year=&month=&format=xlsx|pdf` (audited). The PDF uses `@react-pdf/renderer` (`src/server/finance-pdf.tsx`, listed in `serverExternalPackages`).
+
+## Hardening and data protection (Phase 9)
+
+- `tests/unit/guard-coverage.test.ts` parses every Server Action and Route Handler and fails if one does not start with a guard. Public entry points must be added to its allow-lists with the reason.
+- Route Handlers refuse cross-site `Origin` headers (`crossSiteOrigin()` in `src/server/http/origin.ts`, called by `apiGuard()` and the public upload routes). Server Actions get the same check from Next.js.
+- The CSP is built in `src/config/csp.ts` from `S3_ENDPOINT`/`S3_BUCKET` at build time. A new third-party script, frame or upload host must be added there.
+- Client IPs come from `ipFromHeaders()`: the `TRUSTED_PROXY_HOPS`-th `X-Forwarded-For` entry from the right, never the left-most.
+- PDPA: `src/server/services/privacy.ts` has `personalDataExport()`, `requestErasure()` and `eraseStudentData()`. Erasure anonymises in place with the base client (the audited client would copy old values into the audit log) and may rewrite audit snapshots only inside its transaction (`acl.pdpa_erasure`). Money records and payment receipts stay. New tables holding student personal data must be added to the erasure and the export.
+- Prisma `relationJoins` is on: nested `include`s run as one query. The pg pool size is `DATABASE_POOL_MAX` (default 20). Contact and policy settings are cached for 60 s per process; `writeSetting()` clears them.
+- Checks: `npm run test:perf` (LCP on slow 4G), `npm run test:load` (100 users; assert with `LOAD_ASSERT=1` on staging), `tests/e2e/phase9-a11y.spec.ts` (axe, WCAG 2.1 AA). Backups: `npm run db:backup` and `npm run db:restore-drill`; see `docs/OPERATIONS.md`.
+- A Playwright global teardown archives leftover "E2E ..." courses after every run.
 
 ## Conventions
 

@@ -42,7 +42,13 @@ export const AUDITED_MODELS = new Set<string>([
 const DELETABLE_MODELS = new Set<string>(["RateLimit"]);
 
 function createBaseClient() {
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+  // NFR-2.2: pg defaults to 10 connections, too few for 100 users. Supabase's
+  // transaction pooler (port 6543) multiplexes these onto its own pool.
+  const adapter = new PrismaPg({
+    connectionString: process.env.DATABASE_URL,
+    max: Number(process.env.DATABASE_POOL_MAX ?? 20),
+    idleTimeoutMillis: 30_000,
+  });
   const client = new PrismaClient({ adapter });
   return client.$extends({
     name: "no-hard-delete",

@@ -23,7 +23,11 @@
     "db:studio": "prisma studio",
     "admin": "tsx scripts/admin.ts",
     "test:e2e": "playwright test",
-    "db:check-rls": "tsx scripts/check-rls.ts"
+    "db:check-rls": "tsx scripts/check-rls.ts",
+    "test:perf": "playwright test --config playwright.perf.config.ts lcp",
+    "test:load": "playwright test --config playwright.perf.config.ts load",
+    "db:backup": "node scripts/backup-db.mjs",
+    "db:restore-drill": "node scripts/restore-drill.mjs"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs}": [
@@ -63,6 +67,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/eslintrc": "^3.3.7",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",

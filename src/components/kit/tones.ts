@@ -30,7 +30,8 @@ export const COURSE_TONES = {
   ember: {
     bg: "bg-accent-700",
     text: "text-white",
-    sub: "text-accent-100",
+    // accent-100 is 4.43:1 here; accent-50 passes WCAG AA (4.91:1).
+    sub: "text-accent-50",
     ring: "ring-accent-700",
   },
 } as const;

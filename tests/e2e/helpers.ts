@@ -676,3 +676,11 @@ export async function addAuditMention(entityId: string, after: Record<string, st
     [randomUUID(), entityId, JSON.stringify(after)],
   );
 }
+
+/** Codes of test courses still live, e.g. after an interrupted run. */
+export async function liveTestCourseCodes() {
+  const { rows } = await pool.query<{ code: string }>(
+    `SELECT code FROM courses WHERE name LIKE 'E2E %' AND archived_at IS NULL`,
+  );
+  return rows.map((r) => r.code);
+}

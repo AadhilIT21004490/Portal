@@ -9,6 +9,7 @@ export default defineConfig({
   fullyParallel: false,
   // One worker: tests share one database and its rate-limit counters, which each test resets.
   workers: 1,
+  globalTeardown: "./tests/e2e/global-teardown.ts",
   retries: 0,
   reporter: [["list"]],
   use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3100", trace: "retain-on-failure" },

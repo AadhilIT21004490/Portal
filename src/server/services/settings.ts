@@ -59,6 +59,23 @@ const readSetting = cache(async <K extends SettingKey>(key: K): Promise<SettingV
   return parsed.success ? (parsed.data as SettingValue<K>) : null;
 });
 
+/**
+ * NFR-2.2: the footer contacts and policy link are read on every public page.
+ * They change rarely, so this process keeps them for a minute; saving a setting
+ * here clears the copy at once. Other keys are always read fresh.
+ */
+const SHARED_TTL_MS = 60_000;
+const SHARED_KEYS: ReadonlySet<SettingKey> = new Set(["contact", "policy_document"]);
+const shared = new Map<SettingKey, { at: number; value: unknown }>();
+
+async function readShared<K extends SettingKey>(key: K): Promise<SettingValue<K> | null> {
+  const hit = shared.get(key);
+  if (hit && Date.now() - hit.at < SHARED_TTL_MS) return hit.value as SettingValue<K> | null;
+  const value = await readSetting(key);
+  shared.set(key, { at: Date.now(), value });
+  return value;
+}
+
 export async function writeSetting<K extends SettingKey>(db: Db, key: K, value: SettingValue<K>) {
   const data = SCHEMAS[key].parse(value) as Prisma.InputJsonValue;
   await db.setting.upsert({
@@ -66,10 +83,11 @@ export async function writeSetting<K extends SettingKey>(db: Db, key: K, value: 
     create: { key, value: data },
     update: { value: data },
   });
+  if (SHARED_KEYS.has(key)) shared.delete(key);
 }
 
 export async function getContact(): Promise<Contact> {
-  return (await readSetting("contact")) ?? { ...ACL_CONTACT };
+  return (await readShared("contact")) ?? { ...ACL_CONTACT };
 }
 
 /** Tax rate percent string, or null until ACL's accountant confirms it (O-1). */
@@ -94,5 +112,5 @@ export async function getTemplateOverrides(): Promise<Record<string, EmailTempla
 }
 
 export async function getPolicyDocumentId(): Promise<string | null> {
-  return (await readSetting("policy_document"))?.fileId ?? null;
+  return (await readShared("policy_document"))?.fileId ?? null;
 }

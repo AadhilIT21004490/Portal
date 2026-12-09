@@ -187,7 +187,12 @@ export default async function AllPaymentsPage({ searchParams }: { searchParams: 
         <p className="mb-3 text-sm text-muted">
           Confirmed payments by payment date, minus refunds by refund date.
         </p>
-        <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+        <div
+          className="overflow-x-auto rounded-2xl border border-line bg-white"
+          tabIndex={0}
+          role="region"
+          aria-label="LKR received by month"
+        >
           <table className="w-full text-sm">
             <caption className="sr-only">LKR received by month and course</caption>
             <thead className="bg-primary-50 text-xs text-primary-800 uppercase">

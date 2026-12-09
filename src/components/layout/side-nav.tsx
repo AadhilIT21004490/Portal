@@ -76,7 +76,7 @@ export function SideNav({
       {groups.map((g) => (
         <div key={g.label}>
           {groups.length > 1 && (
-            <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-muted/80 uppercase">
+            <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-muted uppercase">
               {g.label}
             </p>
           )}

@@ -15,11 +15,7 @@ export function Logo({
   className?: string;
 }) {
   return (
-    <Link
-      href={href}
-      className={cn("flex items-center gap-2.5", className)}
-      aria-label="ACL Academy home"
-    >
+    <Link href={href} className={cn("flex items-center gap-2.5", className)}>
       <svg viewBox="0 0 40 40" className="size-9 shrink-0" aria-hidden>
         <rect width="40" height="40" rx="10" className={inverted ? "fill-white" : "fill-primary"} />
         <text
@@ -41,6 +37,7 @@ export function Logo({
         <span className={cn("block text-[11px]", inverted ? "text-primary-100" : "text-muted")}>
           Quantity Surveying
         </span>
+        <span className="sr-only"> home</span>
       </span>
     </Link>
   );

@@ -35,7 +35,7 @@ export function ScoreProgress({ mocks, caption }: { mocks: ScoredMock[]; caption
   const last = scored[scored.length - 1]!;
   const showChange = scored.length > 1;
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scores">
       <table className="w-full min-w-[18rem] text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>

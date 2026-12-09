@@ -48,7 +48,13 @@ export function StackTable<T>({
 
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-2xl border border-line bg-white tab:block">
+      {/* Focusable so keyboard users can scroll a wide table sideways (WCAG 2.1.1). */}
+      <div
+        className="hidden overflow-x-auto rounded-2xl border border-line bg-white tab:block"
+        tabIndex={0}
+        role="region"
+        aria-label={caption ?? "Table"}
+      >
         <table className="w-full text-sm">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead className="bg-primary-50 text-xs text-primary-800 uppercase">

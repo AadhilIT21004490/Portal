@@ -15,3 +15,4 @@ npm-debug.log*
 test-results
 playwright-report
 src/generated
+backups
