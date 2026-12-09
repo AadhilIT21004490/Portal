@@ -48,7 +48,7 @@ export async function AppShell({
         <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur">
           <div className="flex h-16 items-center gap-2 px-3 tab:px-5 nav:px-8">
             <MobileNav groups={groups} label={label} home={home} />
-            <Logo href={home} className="nav:hidden" />
+            <Logo href={home} size="sm" className="nav:hidden" />
             <p className="hidden text-sm font-medium text-muted nav:block">
               {isAdmin ? "Admin portal" : "Student portal"}
             </p>
