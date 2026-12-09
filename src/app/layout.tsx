@@ -32,7 +32,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${jakarta.variable} ${mono.variable}`}>
+    // Browser extensions (e.g. translators) add attributes to <html> before React
+    // hydrates; this silences only that element's own attribute mismatches.
+    <html
+      lang="en"
+      className={`${inter.variable} ${jakarta.variable} ${mono.variable}`}
+      suppressHydrationWarning
+    >
       <body>
         <EnvBanner />
         {children}
