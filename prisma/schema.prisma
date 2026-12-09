@@ -402,6 +402,8 @@ model Student {
   timezone             String?
   targetRole           String?   @map("target_role")
   experienceYears      Int?      @map("experience_years")
+  /// Personal data erased on request (NFR-1.7): fields are anonymised, money records kept.
+  erasedAt             DateTime? @map("erased_at") @db.Timestamptz(3)
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   archivedAt           DateTime? @map("archived_at") @db.Timestamptz(3)

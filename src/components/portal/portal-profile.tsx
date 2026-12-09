@@ -3,6 +3,7 @@ import { ChangePasswordForm } from "@/app/account/change-password-form";
 import { TIME_ZONES } from "@/lib/registration";
 import type { PortalData } from "@/server/services/portal";
 import { ContactForm } from "./contact-form";
+import { MyDataCard } from "./my-data-card";
 
 /** FR-15.10: view details; change phone, location and password. Read-only in the admin preview. */
 export function PortalProfile({ data, readOnly }: { data: PortalData; readOnly: boolean }) {
@@ -48,6 +49,7 @@ export function PortalProfile({ data, readOnly }: { data: PortalData; readOnly: 
               <ChangePasswordForm email={s.email} />
             </div>
           </Card>
+          <MyDataCard />
         </>
       )}
     </div>

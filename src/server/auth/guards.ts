@@ -13,6 +13,7 @@ import {
   type SessionUserState,
 } from "./access";
 import { auth } from "./index";
+import { crossSiteOrigin } from "@/server/http/origin";
 import { ipFromHeaders } from "./request-ip";
 
 /**
@@ -118,6 +119,8 @@ export async function requireOwnStudent(
 export async function apiGuard(
   rule: "admin" | "student" | "user",
 ): Promise<RequestContext | NextResponse> {
+  if (crossSiteOrigin(await headers()))
+    return NextResponse.json({ error: "Cross-site request refused" }, { status: 403 });
   const s = await resolveSession();
   if (!s) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
   const decision =

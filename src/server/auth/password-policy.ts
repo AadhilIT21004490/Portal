@@ -12,3 +12,14 @@ export const newPasswordSchema = z
     message: "Passwords do not match",
     path: ["confirm"],
   });
+
+/** Sign-in form fields (NFR-1.6). Lengths only: wrong values are judged by verifyCredentials. */
+export const credentialsSchema = z.object({
+  email: z.string().trim().min(1).max(254),
+  password: z.string().min(1).max(128),
+  code: z
+    .string()
+    .max(10)
+    .optional()
+    .transform((c) => c?.replace(/\s/g, "")),
+});

@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { crossSiteOrigin } from "@/server/http/origin";
 import { z } from "zod";
 import { discardApplicantUpload, UploadRejected } from "@/server/services/files";
 
 /** The applicant removes one of their own not-yet-submitted files. */
 export async function POST(req: Request) {
+  if (crossSiteOrigin(req.headers))
+    return NextResponse.json({ error: "Cross-site request refused" }, { status: 403 });
   const parsed = z
     .object({ fileId: z.uuid(), draftKey: z.uuid() })
     .safeParse(await req.json().catch(() => null));

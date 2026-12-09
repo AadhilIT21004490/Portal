@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { contentSecurityPolicy, storageOrigins } from "./src/config/csp";
 
 const securityHeaders = [
   // NFR-1.1: HSTS. Browsers ignore it over plain http (local dev).
@@ -8,6 +9,18 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // NFR-1.6: scripts, frames and uploads only from here, the storage bucket and Turnstile.
+  {
+    key: "Content-Security-Policy",
+    value: contentSecurityPolicy({
+      dev: process.env.NODE_ENV !== "production",
+      storage: storageOrigins(
+        process.env.S3_ENDPOINT,
+        process.env.S3_BUCKET,
+        process.env.S3_FORCE_PATH_STYLE,
+      ),
+    }),
+  },
 ];
 
 const nextConfig: NextConfig = {

@@ -6,6 +6,8 @@ import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result
 import { requireStudent } from "@/server/auth/guards";
 import { PaymentError, submitStudentPayment } from "@/server/services/payments";
 import { StudentError, updateMyContact } from "@/server/services/students";
+import { studentIdForUser } from "@/server/services/portal";
+import { PrivacyError, requestErasure } from "@/server/services/privacy";
 import { myContactSchema } from "@/server/validation/portal";
 import { studentPaymentSchema } from "@/server/validation/payments";
 import { AssessmentError, submitAssessment } from "@/server/services/assessments";
@@ -76,4 +78,18 @@ export async function submitAssessmentAction(
   return ok(
     `${r.version > 1 ? `Version ${r.version} submitted` : "Submitted"}${r.late ? " (after the due date)" : ""}. ACL will mark it and let you know.`,
   );
+}
+
+/** NFR-1.7: ask ACL to delete my personal data. Admins are notified and act on it. */
+export async function requestErasureAction(): Promise<ActionResult> {
+  const ctx = await requireStudent();
+  const studentId = await studentIdForUser(ctx.user.id);
+  if (!studentId) return fail("Not found");
+  try {
+    await requestErasure(ctx, studentId);
+  } catch (e) {
+    if (e instanceof PrivacyError) return fail(e.message);
+    throw e;
+  }
+  return ok("Request sent. ACL will contact you to confirm before deleting anything.");
 }

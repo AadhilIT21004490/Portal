@@ -18,6 +18,7 @@ import {
   Megaphone,
   Mic,
   Receipt,
+  ShieldAlert,
   UserPlus,
   X,
   type LucideIcon,
@@ -57,6 +58,7 @@ const KINDS: Record<string, [LucideIcon, Tone]> = {
   mock_report: [FileText, "success"],
   assessment_submitted: [FileUp, "accent"],
   assessment_marked: [ClipboardCheck, "success"],
+  erasure_request: [ShieldAlert, "danger"],
 };
 
 /**

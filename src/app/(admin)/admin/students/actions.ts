@@ -6,6 +6,7 @@ import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result
 import { parseMoneyInput, toCents } from "@/lib/money";
 import { requireAdmin } from "@/server/auth/guards";
 import { getBatch } from "@/server/services/batches";
+import { eraseStudentData, PrivacyError } from "@/server/services/privacy";
 import { enrolStudent, EnrolError, resendStudentAccess } from "@/server/services/enrolments";
 import {
   moveEnrolment,
@@ -150,4 +151,22 @@ export async function sendBalanceRemindersAction(batchId: string): Promise<Actio
       ? `Reminder emailed to ${count} student${count === 1 ? "" : "s"}`
       : "Nobody in this batch has a balance to pay",
   );
+}
+
+/** NFR-1.7: erase a student's personal data on their request. Money records stay. */
+export async function eraseStudentDataAction(
+  studentId: string,
+  confirm: string,
+): Promise<ActionResult> {
+  const ctx = await requireAdmin();
+  if (!z.uuid().safeParse(studentId).success) return fail("Student not found");
+  if (typeof confirm !== "string" || confirm.length > 20) return fail("Type ERASE to confirm");
+  try {
+    await eraseStudentData(ctx, studentId, confirm);
+  } catch (e) {
+    if (e instanceof PrivacyError) return fail(e.message);
+    throw e;
+  }
+  revalidatePath("/admin", "layout");
+  return ok("Personal data erased");
 }

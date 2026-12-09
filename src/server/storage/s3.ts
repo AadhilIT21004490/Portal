@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -85,4 +86,13 @@ export async function objectSize(key: string): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Remove a stored object. Only for erasing personal data on request (NFR-1.7);
+ * everywhere else files are archived and kept (NFR-5.3).
+ */
+export async function deleteObject(key: string): Promise<void> {
+  const { s3, bucket } = storage();
+  await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
 }

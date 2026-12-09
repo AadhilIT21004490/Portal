@@ -624,3 +624,55 @@ export async function notificationState(id: string) {
   );
   return rows[0];
 }
+
+/** Give a test student an ID number (admin-only field, NFR-1.7). */
+export async function setStudentIdNumber(studentId: string, idNumber: string) {
+  await pool.query(
+    `UPDATE students SET id_type = 'nic', id_number = $2, city = 'Kandy', updated_at = now() WHERE id = $1`,
+    [studentId, idNumber],
+  );
+}
+
+/** How many audit rows still mention a value anywhere in their snapshots. */
+export async function auditMentions(text: string) {
+  const { rows } = await pool.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM audit_log
+      WHERE strpos(lower(coalesce(before::text,'') || coalesce(after::text,'')), lower($1)) > 0`,
+    [text],
+  );
+  return rows[0]?.n ?? 0;
+}
+
+/** Student, account and money state after an erasure. */
+export async function erasureState(studentId: string) {
+  const { rows } = await pool.query(
+    `SELECT s.full_name, s.email, s.id_number, s.whatsapp, s.erased_at IS NOT NULL AS erased,
+            u.email AS user_email, u.active, u.password_hash IS NULL AS no_password,
+            (SELECT count(*)::int FROM enrolments e WHERE e.student_id = s.id AND e.archived_at IS NULL) AS enrolments,
+            (SELECT count(*)::int FROM payments p JOIN enrolments e ON e.id = p.enrolment_id
+              WHERE e.student_id = s.id AND p.status = 'confirmed' AND p.archived_at IS NULL) AS payments
+       FROM students s JOIN users u ON u.id = s.user_id WHERE s.id = $1`,
+    [studentId],
+  );
+  return rows[0];
+}
+
+/** Try to rewrite an audit row outside an erasure: the trigger must refuse. */
+export async function tryEditAuditLog() {
+  try {
+    await pool.query(
+      `UPDATE audit_log SET after = '{}'::jsonb WHERE id = (SELECT id FROM audit_log LIMIT 1)`,
+    );
+    return "changed";
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
+/** An audit row naming a value, as a failed sign-in or an admin edit would leave. */
+export async function addAuditMention(entityId: string, after: Record<string, string>) {
+  await pool.query(
+    `INSERT INTO audit_log (id, action, entity, entity_id, after) VALUES ($1, 'e2e_seed', 'User', $2, $3)`,
+    [randomUUID(), entityId, JSON.stringify(after)],
+  );
+}

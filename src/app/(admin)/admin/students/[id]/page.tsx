@@ -22,6 +22,7 @@ import {
 } from "../../payments/payment-dialogs";
 import { PAYMENT_STATUS_LABEL } from "../../payments/payments-table";
 import { enrolmentRef, paymentRef, ratesMap, todayInput } from "../../payments/refs";
+import { PrivacyCard } from "./privacy-card";
 import { MoveEnrolment, ProfileActions } from "./profile-actions";
 import { ScoreProgress, statusTone } from "@/components/kit";
 import { MOCK_STATUS_LABEL } from "@/lib/mocks";
@@ -491,6 +492,8 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
           );
         })}
       </div>
+
+      <PrivacyCard studentId={s.id} name={s.fullName} />
     </>
   );
 }
