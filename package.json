@@ -89,5 +89,11 @@
     "@prisma/engines@7.10.1": true,
     "esbuild@0.28.2": true,
     "prisma@7.10.1": true
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "postcss": "^8.5.34",
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1"
   }
 }
