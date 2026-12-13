@@ -92,7 +92,9 @@ test("a student does every portal task on a 360 px phone (FR-15.1 to FR-15.6, FR
     await expect(page.getByText("LKR 90,000.00").first()).toBeVisible();
     await page.getByRole("link", { name: "Pay & upload" }).click();
     await page.waitForURL(/\/portal\/payments\/upload/, { waitUntil: "commit" });
-    await expect(page.getByLabel("Amount paid")).toHaveValue("45000.00");
+    // Any amount towards the fee (FR-7.1); the balance due is shown as a hint.
+    await expect(page.getByText("Balance due: LKR 90,000.00").first()).toBeVisible();
+    await page.getByLabel("Amount paid").fill("45,000");
     await fitsPhone(page);
     await page.getByLabel("Bank name").fill("Bank of Ceylon");
     await page.getByLabel("Receipt or reference number").fill("E2E-REF-1");

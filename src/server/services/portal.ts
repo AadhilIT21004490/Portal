@@ -147,7 +147,6 @@ export async function portalData(studentId: string, now = new Date()) {
         id: e.id,
         status: e.status,
         currency: e.currency,
-        plan: e.plan,
         mockPackage: e.mockPackage,
         course: {
           id: course.id,
@@ -171,7 +170,6 @@ export async function portalData(studentId: string, now = new Date()) {
         discountNote: e.discountNote,
         payments: e.payments.map((p) => ({
           id: p.id,
-          instalmentNo: p.instalmentNo,
           amount: p.amount.toString(),
           currency: p.currency,
           appliedAmount: p.appliedAmount.toString(),

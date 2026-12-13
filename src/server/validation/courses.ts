@@ -5,7 +5,7 @@ import { PAYMENT_CURRENCIES } from "@/lib/currency";
 import { parseDateInput } from "@/lib/dates";
 import { parseMoneyInput } from "@/lib/money";
 
-export { BATCH_STATUSES, MOCK_PACKAGES, MODULE_COUNT, PLAN_LABELS, WEEKDAYS } from "@/lib/courses";
+export { BATCH_STATUSES, MOCK_PACKAGES, MODULE_COUNT, WEEKDAYS } from "@/lib/courses";
 
 /**
  * Form validation for courses, syllabus items and batches (FR-2.5, FR-3.3, FR-3.4).
@@ -32,8 +32,6 @@ const optionalText = (max: number) =>
   z.preprocess(blankToUndefined, z.string().trim().max(max).optional());
 
 const checkbox = z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean());
-
-const planNumber = z.coerce.number().int().min(1).max(3);
 
 const time = z.preprocess(
   blankToUndefined,
@@ -95,8 +93,6 @@ export const courseInputSchema = z
     kind: z.enum(["class", "mock"], { error: "Choose the kind of course" }),
     currency: z.enum(PAYMENT_CURRENCIES, { error: "Choose a currency" }),
     defaultFee: z.string().optional(),
-    plansAllowed: z.array(planNumber).default([]),
-    defaultPlan: z.preprocess(blankToUndefined, planNumber.optional()),
     colour: z.enum(TONE_KEYS, { error: "Choose a tile colour" }),
     hasAssessments: checkbox,
     module1: optionalText(80),
@@ -113,8 +109,6 @@ export const courseInputSchema = z
     const isMock = v.kind === "mock";
     let defaultFee: string | null = null;
     let mockPrices: Record<string, string> | null = null;
-    let plansAllowed = [...new Set(v.plansAllowed)].sort();
-    let defaultPlan = v.defaultPlan ?? plansAllowed[0] ?? 1;
 
     if (isMock) {
       mockPrices = {};
@@ -129,10 +123,8 @@ export const courseInputSchema = z
           });
         else mockPrices[String(n)] = parsed;
       }
-      // Mock packages are paid in full; the fee is the 1-mock price.
+      // The fee is the 1-mock price.
       defaultFee = mockPrices["1"] ?? null;
-      plansAllowed = [1];
-      defaultPlan = 1;
     } else {
       defaultFee = parseMoneyInput(v.defaultFee ?? "");
       if (defaultFee === null)
@@ -140,18 +132,6 @@ export const courseInputSchema = z
           code: "custom",
           path: ["defaultFee"],
           message: "Enter the fee as an amount, e.g. 50,000",
-        });
-      if (plansAllowed.length === 0)
-        ctx.addIssue({
-          code: "custom",
-          path: ["plansAllowed"],
-          message: "Allow at least one payment plan",
-        });
-      else if (!plansAllowed.includes(defaultPlan))
-        ctx.addIssue({
-          code: "custom",
-          path: ["defaultPlan"],
-          message: "The default plan must be one of the allowed plans",
         });
     }
 
@@ -176,8 +156,6 @@ export const courseInputSchema = z
       grouping: isMock ? ("session" as const) : ("batch" as const),
       currency: v.currency,
       defaultFee: defaultFee ?? "0.00",
-      plansAllowed,
-      defaultPlan,
       colour: v.colour,
       hasAssessments,
       moduleNames,
@@ -188,7 +166,7 @@ export const courseInputSchema = z
 export type CourseInput = z.output<typeof courseInputSchema>;
 
 export function parseCourseForm(form: FormData) {
-  return courseInputSchema.safeParse(formToObject(form, ["plansAllowed"]));
+  return courseInputSchema.safeParse(formToObject(form));
 }
 
 // ---------------------------------------------------------------------------
@@ -227,9 +205,7 @@ const batchBaseSchema = z.object({
   startDate: date("start date"),
   endDate: date("end date"),
   whatsappGroupUrl: whatsappUrl,
-  firstDueDate: date("due date"),
-  secondDueDate: date("due date"),
-  finalDueDate: date("due date"),
+  feeDueDate: date("due date"),
 });
 
 const classFieldsSchema = z.object({
@@ -241,10 +217,9 @@ const classFieldsSchema = z.object({
   classStartTime: time,
   classEndTime: time,
   fee: z.string().optional(),
-  defaultPlan: z.preprocess(blankToUndefined, planNumber.optional()),
 });
 
-/** Batch of a class course: dates, class days and time, fee and plan (FR-3.3). */
+/** Batch of a class course: dates, class days and time, fee and fee due date (FR-3.3). */
 export function parseBatchForm(form: FormData, grouping: "batch" | "session") {
   const raw = formToObject(form, ["classDays"]);
   const schema =
@@ -256,14 +231,6 @@ export function parseBatchForm(form: FormData, grouping: "batch" | "session") {
           code: "custom",
           path: ["endDate"],
           message: "The end date is before the start date",
-        });
-      const dues = [v.firstDueDate, grouping === "batch" ? v.secondDueDate : null, v.finalDueDate];
-      const set = dues.filter((d): d is Date => !!d);
-      if (set.some((d, i) => i > 0 && set[i - 1]!.getTime() > d.getTime()))
-        ctx.addIssue({
-          code: "custom",
-          path: ["finalDueDate"],
-          message: "Due dates must run in order: 1st, 2nd, final",
         });
       const c = v as typeof v & Partial<z.output<typeof classFieldsSchema>>;
       let fee: string | null = null;
@@ -291,16 +258,12 @@ export function parseBatchForm(form: FormData, grouping: "batch" | "session") {
         startDate: v.startDate,
         endDate: v.endDate,
         whatsappGroupUrl: v.whatsappGroupUrl ?? null,
-        // Sessions are paid in one go: only the first date applies.
-        firstDueDate: v.firstDueDate,
-        secondDueDate: grouping === "batch" ? v.secondDueDate : null,
-        finalDueDate: grouping === "batch" ? v.finalDueDate : null,
+        feeDueDate: v.feeDueDate,
         totalClasses: c.totalClasses ?? null,
         classDays: days,
         classStartTime: c.classStartTime ?? null,
         classEndTime: c.classEndTime ?? null,
         fee,
-        defaultPlan: grouping === "batch" ? (c.defaultPlan ?? null) : null,
       };
     })
     .safeParse(raw);

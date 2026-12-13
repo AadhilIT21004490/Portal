@@ -5,7 +5,7 @@ import { env } from "@/server/env";
 import { runPaymentReminders } from "@/server/services/payments";
 
 /**
- * Nightly instalment reminders (FR-17.2): due within 3 days, and overdue.
+ * Nightly balance reminders (FR-17.2): due within 3 days, and overdue.
  * Vercel Cron calls this with "Authorization: Bearer <CRON_SECRET>" (vercel.json).
  * No session here, so the secret is the access check (NFR-1.3).
  */

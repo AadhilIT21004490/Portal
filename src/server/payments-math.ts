@@ -5,14 +5,13 @@ import { fromCents, toCents, type MoneyInput } from "@/lib/money";
  * All arithmetic is in whole cents (bigint); results are decimal strings.
  */
 
-/** Default splits: full, 50/50, 40/30/30 (FR-7.1). */
-export const PLAN_SPLITS: Record<number, number[]> = { 1: [100], 2: [50, 50], 3: [40, 30, 30] };
-
-export const INSTALMENT_LABELS: Record<number, string[]> = {
-  1: ["Full payment"],
-  2: ["1st payment (advance)", "Final payment"],
-  3: ["1st payment", "2nd payment", "Final payment"],
-};
+/**
+ * FR-7.1: no payment plans. A student pays any amount, any number of times,
+ * towards one course fee; whatever is left is the balance due. Each enrolment
+ * keeps one instalment row for the fee, which carries its due date and the
+ * reminder stamps.
+ */
+export const FEE_LABEL = "Course fee";
 
 /** Fee after discount, never below zero. */
 export function netFee(fee: MoneyInput, discount: MoneyInput = "0"): string {
@@ -20,36 +19,9 @@ export function netFee(fee: MoneyInput, discount: MoneyInput = "0"): string {
   return fromCents(net < 0n ? 0n : net);
 }
 
-/**
- * Split a net fee into instalments by the plan's percentages. Each share is
- * rounded down to the cent; the last instalment takes the remainder, so the
- * amounts always add up exactly.
- */
-export function splitInstalments(net: MoneyInput, plan: number) {
-  const split = PLAN_SPLITS[plan];
-  if (!split) throw new RangeError(`Unknown plan ${plan}`);
-  const total = toCents(net);
-  let given = 0n;
-  return split.map((pct, i) => {
-    const cents = i === split.length - 1 ? total - given : (total * BigInt(pct)) / 100n;
-    given += cents;
-    return { number: i + 1, label: INSTALMENT_LABELS[plan]![i]!, amount: fromCents(cents) };
-  });
-}
-
-/**
- * Confirmed payments fill instalments in order (FR-7.1): returns how much of
- * each instalment is paid, plus any amount paid beyond the total.
- */
-export function allocatePaid(instalmentAmounts: MoneyInput[], paidTotal: MoneyInput) {
-  let left = toCents(paidTotal);
-  const paid = instalmentAmounts.map((a) => {
-    const amount = toCents(a);
-    const take = left <= 0n ? 0n : left >= amount ? amount : left;
-    left -= take;
-    return fromCents(take);
-  });
-  return { paid, overpaid: fromCents(left > 0n ? left : 0n) };
+/** The enrolment's one instalment row: the whole net fee. */
+export function feeInstalment(net: MoneyInput) {
+  return { number: 1, label: FEE_LABEL, amount: fromCents(toCents(net)) };
 }
 
 /**
@@ -100,33 +72,6 @@ export function sumMoney(values: MoneyInput[]): string {
 
 export function subtractMoney(a: MoneyInput, b: MoneyInput): string {
   return fromCents(toCents(a) - toCents(b));
-}
-
-/**
- * FR-4.1 columns "1st, 2nd, Final payment": plan 1 fills only the first,
- * plan 2 the first and final, plan 3 all three.
- */
-export function paymentSlots<T>(instalments: T[]): [T | undefined, T | undefined, T | undefined] {
-  const n = instalments.length;
-  return [
-    instalments[0],
-    n === 3 ? instalments[1] : undefined,
-    n > 1 ? instalments[n - 1] : undefined,
-  ];
-}
-
-/**
- * O-5: an enrolment's instalment due dates default from its batch. Plan 1 uses
- * the first date, plan 2 the first and final, plan 3 all three (the same
- * columns as FR-4.1).
- */
-export function defaultDueDates(
-  plan: number,
-  batch: { first: Date | null; second: Date | null; final: Date | null },
-): (Date | null)[] {
-  if (plan === 1) return [batch.first];
-  if (plan === 2) return [batch.first, batch.final];
-  return [batch.first, batch.second, batch.final];
 }
 
 /** Paid towards a fee: confirmed payments minus refunds, in the enrolment currency (FR-4.5, FR-7.7). */

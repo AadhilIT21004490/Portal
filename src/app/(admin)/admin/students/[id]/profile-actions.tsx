@@ -111,7 +111,7 @@ export function MoveEnrolment({
         </Button>
       }
       title={`Move from ${current}`}
-      description="Fees, instalments and payments move with the student."
+      description="The fee, balance due and payments move with the student."
       submitLabel="Move"
       onSubmit={async (data) => {
         const r = await moveEnrolmentAction(enrolmentId, data);

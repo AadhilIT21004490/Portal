@@ -4,7 +4,7 @@ import { z } from "zod";
 import { apiGuard } from "@/server/auth/guards";
 import { prisma, writeAudit } from "@/server/db";
 import { fileSlug, safeText, toCsv, type Cell } from "@/server/exports";
-import { paymentSlots } from "@/server/payments-math";
+import { formatDay } from "@/lib/dates";
 import { batchStudents } from "@/server/services/students";
 
 /** FR-4.6: a batch or session list as Excel or CSV. Admins only (NFR-1.3); each export is audited. */
@@ -34,41 +34,32 @@ export async function GET(req: Request, { params }: { params: Promise<{ batchId:
     `Total fee (${cur})`,
     `Paid (${cur})`,
     `Balance (${cur})`,
-    ...(mock
-      ? ["Package"]
-      : [
-          "1st payment",
-          "1st status",
-          "2nd payment",
-          "2nd status",
-          "Final payment",
-          "Final status",
-        ]),
+    "Due by",
+    "Status",
+    ...(mock ? ["Package"] : []),
     "Active",
   ];
   const moneyCols = new Set([7, 8, 9]);
-  if (!mock) [10, 12, 14].forEach((c) => moneyCols.add(c));
 
   // Amounts go out as the exact 2-decimal strings; the xlsx writer turns them
   // into numeric cells so ACL can sum them in Excel.
-  const body: Cell[][] = rows.map((r) => {
-    const slots = paymentSlots(r.instalments);
-    return [
-      r.name,
-      r.city,
-      r.country,
-      r.workStatus,
-      r.email,
-      r.whatsapp,
-      r.net,
-      r.paid,
-      r.balance,
-      ...(mock
-        ? [r.mockPackage ? `${r.mockPackage} mock${r.mockPackage === 1 ? "" : "s"}` : ""]
-        : slots.flatMap((i) => (i ? [i.amount, i.status] : ["", ""]))),
-      r.active ? "Yes" : "No",
-    ];
-  });
+  const body: Cell[][] = rows.map((r) => [
+    r.name,
+    r.city,
+    r.country,
+    r.workStatus,
+    r.email,
+    r.whatsapp,
+    r.net,
+    r.paid,
+    r.balance,
+    r.dueDate ? formatDay(r.dueDate) : "",
+    r.status,
+    ...(mock
+      ? [r.mockPackage ? `${r.mockPackage} mock${r.mockPackage === 1 ? "" : "s"}` : ""]
+      : []),
+    r.active ? "Yes" : "No",
+  ]);
   const totalRow: Cell[] = [
     "Totals",
     "",
@@ -79,7 +70,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ batchId:
     totals.net,
     totals.paid,
     totals.balance,
-    ...(mock ? [""] : totals.bySlot.flatMap((t) => [t, "paid"])),
+    "",
+    "",
+    ...(mock ? [""] : []),
     "",
   ];
 

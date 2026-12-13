@@ -166,7 +166,6 @@ export async function personalDataExport(studentId: string, opts: { forStudent: 
       fee: e.fee,
       currency: e.currency,
       discount: e.discountAmount,
-      plan: e.plan,
       mockPackage: e.mockPackage,
       enrolledAt: e.createdAt,
       instalments: e.instalments.map((i) => ({

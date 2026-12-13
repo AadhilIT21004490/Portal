@@ -32,7 +32,7 @@ export async function getCourse(id: string) {
 
 export type CourseRow = NonNullable<Awaited<ReturnType<typeof getCourse>>>;
 
-/** One dashboard tile per course (FR-2.1): students, and students with an overdue instalment. */
+/** One dashboard tile per course (FR-2.1): students, and students with an overdue balance. */
 export async function dashboardTiles() {
   const courses = await prisma.course.findMany({
     where: live,
@@ -90,8 +90,6 @@ function toData(input: CourseInput) {
     grouping: input.grouping,
     currency: input.currency,
     defaultFee: input.defaultFee,
-    plansAllowed: input.plansAllowed,
-    defaultPlan: input.defaultPlan,
     colour: input.colour,
     hasAssessments: input.hasAssessments,
     moduleNames: input.moduleNames,

@@ -8,7 +8,7 @@ import { isUniqueViolation, prisma, TX_OPTIONS } from "@/server/db";
 import { sendTemplate } from "@/server/email/send";
 import { env } from "@/server/env";
 import { enrolmentMoney } from "@/server/enrolment-money";
-import { paymentSlots, sumMoney } from "@/server/payments-math";
+import { sumMoney } from "@/server/payments-math";
 import { paidByEnrolment, paidOf } from "@/server/services/payments";
 import { colomboToday } from "@/server/status";
 import type { MyContactInput } from "@/server/validation/portal";
@@ -45,7 +45,6 @@ export async function batchStudents(batchId: string) {
     workStatus: WORK_STATUSES.find((w) => w.value === e.student.workStatus)?.label ?? "",
     active: e.student.user.active,
     currency: e.currency,
-    plan: e.plan,
     mockPackage: e.mockPackage,
     ...enrolmentMoney(e, paidOf(paid, e.id), today),
   }));
@@ -55,9 +54,6 @@ export async function batchStudents(batchId: string) {
       net: sumMoney(rows.map((r) => r.net)),
       paid: sumMoney(rows.map((r) => r.paid)),
       balance: sumMoney(rows.map((r) => r.balance)),
-      bySlot: [0, 1, 2].map((s) =>
-        sumMoney(rows.map((r) => paymentSlots(r.instalments)[s]?.paid ?? "0")),
-      ),
     },
   };
 }

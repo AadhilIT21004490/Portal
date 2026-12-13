@@ -15,8 +15,6 @@ const classCourse = {
   kind: "class",
   currency: "LKR",
   defaultFee: "50,000",
-  plansAllowed: ["1", "2", "3"],
-  defaultPlan: "2",
   colour: "navy",
 };
 
@@ -29,19 +27,17 @@ describe("course form (FR-2.5)", () => {
       type: "standard",
       grouping: "batch",
       defaultFee: "50000.00",
-      plansAllowed: [1, 2, 3],
-      defaultPlan: 2,
       hasAssessments: false,
       moduleNames: [],
       mockPrices: null,
     });
   });
 
-  it("needs at least one plan, and the default must be allowed", () => {
-    expect(parseCourseForm(form({ ...classCourse, plansAllowed: [] })).success).toBe(false);
-    const r = parseCourseForm(form({ ...classCourse, plansAllowed: ["1"], defaultPlan: "3" }));
-    expect(r.success).toBe(false);
-    expect(r.error?.issues[0]?.path).toEqual(["defaultPlan"]);
+  it("has no payment plans: students pay any amount (FR-7.1)", () => {
+    const r = parseCourseForm(form({ ...classCourse, plansAllowed: ["1", "2"], defaultPlan: "2" }));
+    expect(r.success).toBe(true);
+    expect(r.data).not.toHaveProperty("plansAllowed");
+    expect(r.data).not.toHaveProperty("defaultPlan");
   });
 
   it("refuses bad codes, fees and colours", () => {
@@ -79,8 +75,6 @@ describe("course form (FR-2.5)", () => {
       grouping: "session",
       mockPrices: { "1": "300.00", "2": "550.00", "3": "750.50" },
       defaultFee: "300.00",
-      plansAllowed: [1],
-      defaultPlan: 1,
       hasAssessments: false,
       moduleNames: [],
     });
@@ -113,7 +107,7 @@ describe("batch form (FR-3.3)", () => {
     classStartTime: "18:30",
     classEndTime: "20:30",
     fee: "LKR 50,000.00",
-    defaultPlan: "2",
+    feeDueDate: "2027-01-15",
     whatsappGroupUrl: "https://chat.whatsapp.com/AbC123",
   };
 
@@ -126,8 +120,8 @@ describe("batch form (FR-3.3)", () => {
       totalClasses: 20,
       classDays: ["Sat", "Sun"],
       fee: "50000.00",
-      defaultPlan: 2,
     });
+    expect(r.data?.feeDueDate?.toISOString()).toBe("2027-01-15T00:00:00.000Z");
     expect(r.data?.startDate?.toISOString()).toBe("2026-09-05T00:00:00.000Z");
   });
 
@@ -159,7 +153,6 @@ describe("batch form (FR-3.3)", () => {
     expect(r.success).toBe(true);
     expect(r.data).toMatchObject({
       fee: null,
-      defaultPlan: null,
       classDays: [],
       totalClasses: null,
     });

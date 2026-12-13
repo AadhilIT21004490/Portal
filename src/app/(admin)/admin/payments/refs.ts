@@ -10,7 +10,7 @@ export function enrolmentRef(
   e: {
     id: string;
     currency: string;
-    instalments: { number: number; label: string; dueDate: Date | null }[];
+    instalments: { dueDate: Date | null }[];
   },
   label: string,
 ): EnrolmentRef {
@@ -18,11 +18,7 @@ export function enrolmentRef(
     id: e.id,
     label,
     currency: e.currency,
-    instalments: e.instalments.map((i) => ({
-      number: i.number,
-      label: i.label,
-      dueDate: toDateInputValue(i.dueDate),
-    })),
+    dueDate: toDateInputValue(e.instalments[0]?.dueDate ?? null),
   };
 }
 
@@ -33,7 +29,6 @@ export function paymentRef(
     amount: { toString(): string };
     currency: string;
     rateToLkr: { toFixed(n: number): string };
-    instalmentNo: number | null;
     paidOn: Date;
     method: string | null;
     bankName: string | null;
@@ -47,7 +42,6 @@ export function paymentRef(
     amount: p.amount.toString(),
     currency: p.currency,
     rateToLkr: p.rateToLkr.toFixed(6),
-    instalmentNo: p.instalmentNo,
     paidOn: toDateInputValue(p.paidOn),
     method: p.method ?? "",
     bankName: p.bankName ?? "",

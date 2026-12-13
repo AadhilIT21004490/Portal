@@ -29,8 +29,6 @@ export function courseFormValues(c: CourseRow): CourseFormValues {
     kind: c.type === "mock_interview" ? "mock" : "class",
     currency: c.currency,
     defaultFee: c.defaultFee.toString(),
-    plansAllowed: c.plansAllowed,
-    defaultPlan: c.defaultPlan,
     colour: c.colour as CourseTone,
     hasAssessments: c.hasAssessments,
     moduleNames: c.moduleNames,

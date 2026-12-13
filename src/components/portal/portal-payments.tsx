@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Paperclip, Upload } from "lucide-react";
-import { StatusTag } from "@/components/kit";
+import { DuePayment, StatusTag } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { formatDay } from "@/lib/dates";
 import { formatMoney, toCents } from "@/lib/money";
@@ -8,8 +8,8 @@ import type { PortalData } from "@/server/services/portal";
 import { STUDENT_PAYMENT_LABEL, type PortalLinks } from "./links";
 
 /**
- * FR-15.3: Payment 1/2/3 with amount, due date and status, the fee, paid,
- * outstanding and history: the same figures as the admin view.
+ * FR-15.3: the fee, paid, the balance due (with its due date and status) and
+ * history: the same figures as the admin view. Students pay any amount.
  */
 export function PortalPayments({ data, links }: { data: PortalData; links: PortalLinks }) {
   if (!data.enrolments.length)
@@ -60,33 +60,7 @@ export function PortalPayments({ data, links }: { data: PortalData; links: Porta
               <p className="text-xs text-muted">Includes a discount: {e.discountNote}</p>
             )}
 
-            <div>
-              <h3 className="mb-2 text-sm font-semibold">Your payments</h3>
-              <ul className="grid gap-2">
-                {m.instalments.map((i) => (
-                  <li
-                    key={i.number}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium">{i.label}</p>
-                      <p className="text-xs text-muted">
-                        {i.dueDate ? `Due ${formatDay(i.dueDate)}` : "Due date to be confirmed"}
-                        {toCents(i.paid) > 0n && toCents(i.paid) < toCents(i.amount)
-                          ? ` · ${formatMoney(i.paid, cur)} paid`
-                          : ""}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="font-semibold tabular-nums">
-                        {formatMoney(i.amount, cur)}
-                      </span>
-                      <StatusTag>{i.status}</StatusTag>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <DuePayment money={m} currency={cur} />
 
             <div>
               <h3 className="mb-2 text-sm font-semibold">History</h3>

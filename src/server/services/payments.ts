@@ -7,18 +7,16 @@ import { prisma, TX_OPTIONS, writeAudit } from "@/server/db";
 import { sendTemplate } from "@/server/email/send";
 import { env } from "@/server/env";
 import {
-  allocatePaid,
   appliedAmount,
   balanceOf,
-  defaultDueDates,
+  feeInstalment,
   multiplyByRate,
   netFee,
   netPaid,
-  splitInstalments,
 } from "@/server/payments-math";
 import { notify, notifyAdmins } from "@/server/services/notifications";
 import { currentRates } from "@/server/services/exchange-rates";
-import { colomboToday, instalmentStatus, reminderFor } from "@/server/status";
+import { colomboToday, feeStatus, reminderFor } from "@/server/status";
 import type {
   PaymentFormInput,
   RefundFormInput,
@@ -147,13 +145,6 @@ async function liveEnrolment(id: string) {
   return e;
 }
 
-function instalmentLabel(
-  e: { instalments: { number: number; label: string }[] },
-  no: number | null,
-): string {
-  return e.instalments.find((i) => i.number === no)?.label ?? "your course fee";
-}
-
 // ---------------------------------------------------------------------------
 // Payments
 // ---------------------------------------------------------------------------
@@ -165,13 +156,10 @@ export async function recordPayment(
   input: PaymentFormInput,
 ) {
   const e = await liveEnrolment(enrolmentId);
-  if (input.instalmentNo && !e.instalments.some((i) => i.number === input.instalmentNo))
-    throw new PaymentError("That instalment is not part of this plan");
   const amounts = await lockAmounts(e.currency, input);
   return ctx.db.payment.create({
     data: {
       enrolmentId,
-      instalmentNo: input.instalmentNo ?? null,
       amount: input.amount,
       currency: input.currency,
       ...amounts,
@@ -200,16 +188,10 @@ export async function submitStudentPayment(
 ) {
   const e = await prisma.enrolment.findFirst({
     where: { id: enrolmentId, ...live, student: { userId: ctx.user.id, archivedAt: null } },
-    include: {
-      batch: { include: { course: true } },
-      student: true,
-      instalments: { where: live, orderBy: { number: "asc" } },
-    },
+    include: { batch: { include: { course: true } }, student: true },
   });
   // Someone else's enrolment looks exactly like a missing one (NFR-1.3).
   if (!e || e.status !== "active") throw new PaymentError("Enrolment not found");
-  if (input.instalmentNo && !e.instalments.some((i) => i.number === input.instalmentNo))
-    throw new PaymentError("That payment is not part of your plan");
   const receipts = await prisma.file.findMany({
     where: {
       ownerType: "student_receipt_draft",
@@ -232,7 +214,6 @@ export async function submitStudentPayment(
     const p = await tx.payment.create({
       data: {
         enrolmentId,
-        instalmentNo: input.instalmentNo ?? null,
         amount: input.amount,
         currency: input.currency,
         ...amounts,
@@ -301,7 +282,7 @@ export async function confirmPayment(
     sendTemplate("payment_confirmed", e.student.email, {
       name: e.student.fullName,
       amount,
-      instalment: instalmentLabel(e, p.instalmentNo),
+      instalment: `${e.batch.course.name} (${e.batch.code})`,
       action_url: `${env().APP_URL}/portal/payments`,
     }),
     notify([e.student.user.id], {
@@ -340,12 +321,11 @@ export async function rejectPayment(ctx: RequestContext, id: string, note: strin
   ]);
 }
 
-/** Date, method, bank, receipt and instalment: details that never change money. */
+/** Date, method, bank and receipt: details that never change money. */
 export async function updatePaymentDetails(
   ctx: RequestContext,
   id: string,
   input: {
-    instalmentNo?: number;
     paidOn: Date;
     method?: string;
     bankName?: string;
@@ -356,7 +336,6 @@ export async function updatePaymentDetails(
   await ctx.db.payment.update({
     where: { id },
     data: {
-      instalmentNo: input.instalmentNo ?? null,
       paidOn: input.paidOn,
       method: input.method ?? null,
       bankName: input.bankName ?? null,
@@ -450,30 +429,17 @@ export async function recordRefund(
 }
 
 // ---------------------------------------------------------------------------
-// Fee, plan and due dates (FR-7.1, FR-7.4, O-5)
+// Fee and due date (FR-7.1, FR-7.4, O-5)
 // ---------------------------------------------------------------------------
 
-/**
- * Change fee, discount or plan. Instalments are re-split (old ones archived);
- * each keeps the due date it had in the same position, or takes the batch default.
- */
-export async function updateFeePlan(
+/** Change fee or discount. The course fee row follows the new net fee; its due date stays. */
+export async function updateFee(
   ctx: RequestContext,
   enrolmentId: string,
-  input: { fee: string; discountAmount: string; discountNote?: string; plan: number },
+  input: { fee: string; discountAmount: string; discountNote?: string },
 ) {
   const e = await liveEnrolment(enrolmentId);
-  const isMock = e.batch.course.type === "mock_interview";
-  const plan = isMock ? 1 : input.plan;
-  if (!e.batch.course.plansAllowed.includes(plan))
-    throw new PaymentError("That payment plan is not allowed for this course");
-  const defaults = defaultDueDates(plan, {
-    first: e.batch.firstDueDate,
-    second: e.batch.secondDueDate,
-    final: e.batch.finalDueDate,
-  });
-  const keepDates = plan === e.plan ? e.instalments.map((i) => i.dueDate) : [];
-  const parts = splitInstalments(netFee(input.fee, input.discountAmount), plan);
+  const fee = feeInstalment(netFee(input.fee, input.discountAmount));
   await ctx.db.$transaction(async (tx) => {
     await tx.enrolment.update({
       where: { id: enrolmentId },
@@ -481,35 +447,27 @@ export async function updateFeePlan(
         fee: input.fee,
         discountAmount: input.discountAmount,
         discountNote: input.discountNote ?? null,
-        plan,
       },
     });
-    const now = new Date();
-    for (const i of e.instalments)
-      await tx.instalment.update({ where: { id: i.id }, data: { archivedAt: now } });
-    for (const [idx, part] of parts.entries())
+    const [row] = e.instalments;
+    if (row) await tx.instalment.update({ where: { id: row.id }, data: { amount: fee.amount } });
+    else
       await tx.instalment.create({
-        data: { enrolmentId, ...part, dueDate: keepDates[idx] ?? defaults[idx] ?? null },
+        data: { enrolmentId, ...fee, dueDate: e.batch.feeDueDate ?? null },
       });
   }, TX_OPTIONS);
 }
 
-/** O-5: set one student's due dates (blank clears). */
-export async function updateDueDates(
-  ctx: RequestContext,
-  enrolmentId: string,
-  dates: (Date | null)[],
-) {
+/** O-5: set one student's fee due date (null clears). A new date gets fresh reminders. */
+export async function updateDueDate(ctx: RequestContext, enrolmentId: string, date: Date | null) {
   const e = await liveEnrolment(enrolmentId);
-  for (const [idx, i] of e.instalments.entries()) {
-    const next = dates[idx] ?? null;
-    if ((i.dueDate?.getTime() ?? null) === (next?.getTime() ?? null)) continue;
-    await ctx.db.instalment.update({
-      where: { id: i.id },
-      // A new date gets fresh reminders.
-      data: { dueDate: next, dueSoonSentAt: null, overdueSentAt: null },
-    });
-  }
+  const [row] = e.instalments;
+  if (!row) throw new PaymentError("This enrolment has no course fee to date");
+  if ((row.dueDate?.getTime() ?? null) === (date?.getTime() ?? null)) return;
+  await ctx.db.instalment.update({
+    where: { id: row.id },
+    data: { dueDate: date, dueSoonSentAt: null, overdueSentAt: null },
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -629,7 +587,7 @@ export async function paymentsOverviewLkr() {
   };
 }
 
-/** Students with at least one Overdue instalment, per course (FR-2.1 tile, FR-7.5). */
+/** Students whose balance is Overdue, per course (FR-2.1 tile, FR-7.5). */
 export async function overdueStudentsByCourse(today = colomboToday()) {
   const enrolments = await prisma.enrolment.findMany({
     where: {
@@ -646,17 +604,13 @@ export async function overdueStudentsByCourse(today = colomboToday()) {
   const paid = await paidByEnrolment(enrolments.map((e) => e.id));
   const counts = new Map<string, number>();
   for (const e of enrolments) {
-    const { paid: per } = allocatePaid(
-      e.instalments.map((i) => i.amount.toString()),
-      paidOf(paid, e.id).paid,
-    );
-    const overdue = e.instalments.some(
-      (i, idx) =>
-        instalmentStatus(
-          { amount: i.amount.toString(), paid: per[idx]!, dueDate: i.dueDate },
-          today,
-        ) === "Overdue",
-    );
+    const [i] = e.instalments;
+    const overdue =
+      !!i &&
+      feeStatus(
+        { amount: i.amount.toString(), paid: paidOf(paid, e.id).paid, dueDate: i.dueDate },
+        today,
+      ) === "Overdue";
     if (overdue) counts.set(e.batch.courseId, (counts.get(e.batch.courseId) ?? 0) + 1);
   }
   return counts;
@@ -851,7 +805,7 @@ export async function listRefunds(f: { year?: number; page?: number }) {
 // ---------------------------------------------------------------------------
 
 /**
- * Email each instalment due within 3 days or newly overdue, once. Run nightly
+ * Email each unpaid course fee due within 3 days or newly overdue, once. Run nightly
  * by /api/cron/reminders. Inactive students and withdrawn enrolments are skipped.
  */
 export async function runPaymentReminders(today = colomboToday()) {
@@ -874,47 +828,48 @@ export async function runPaymentReminders(today = colomboToday()) {
   let dueSoon = 0;
   let overdue = 0;
   for (const e of enrolments) {
-    const { paid: per } = allocatePaid(
-      e.instalments.map((i) => i.amount.toString()),
-      paidOf(paid, e.id).paid,
-    );
-    for (const [idx, i] of e.instalments.entries()) {
-      const kind = reminderFor({ ...i, amount: i.amount.toString(), paid: per[idx]! }, today);
-      if (!kind || !i.dueDate) continue;
-      const left = balanceOf(i.amount.toString(), per[idx]!).balance;
-      const vars = {
-        name: e.student.fullName,
-        instalment: `${i.label} for ${e.batch.course.name} (${e.batch.code})`,
-        amount: formatMoney(left, e.currency),
-        due_date: formatDay(i.dueDate),
-        action_url: `${env().APP_URL}/portal/payments`,
-      };
-      // Mark first so a crash after sending never repeats the email tomorrow.
-      const { count } = await prisma.instalment.updateMany({
-        where: {
-          id: i.id,
-          ...(kind === "overdue" ? { overdueSentAt: null } : { dueSoonSentAt: null }),
-        },
-        data: kind === "overdue" ? { overdueSentAt: new Date() } : { dueSoonSentAt: new Date() },
+    const [i] = e.instalments;
+    if (!i) continue;
+    const amount = i.amount.toString();
+    const paidSoFar = paidOf(paid, e.id).paid;
+    const kind = reminderFor({ ...i, amount, paid: paidSoFar }, today);
+    if (!kind || !i.dueDate) continue;
+    const course = `${e.batch.course.name} (${e.batch.code})`;
+    const vars = {
+      name: e.student.fullName,
+      instalment: course,
+      amount: formatMoney(balanceOf(amount, paidSoFar).balance, e.currency),
+      due_date: formatDay(i.dueDate),
+      action_url: `${env().APP_URL}/portal/payments`,
+    };
+    // Mark first so a crash after sending never repeats the email tomorrow.
+    const { count } = await prisma.instalment.updateMany({
+      where: {
+        id: i.id,
+        ...(kind === "overdue" ? { overdueSentAt: null } : { dueSoonSentAt: null }),
+      },
+      data: kind === "overdue" ? { overdueSentAt: new Date() } : { dueSoonSentAt: new Date() },
+    });
+    if (!count) continue;
+    try {
+      await sendTemplate(
+        kind === "overdue" ? "instalment_overdue" : "instalment_due",
+        e.student.email,
+        vars,
+      );
+      await notify([e.student.user.id], {
+        type: kind === "overdue" ? "instalment_overdue" : "instalment_due",
+        title:
+          kind === "overdue"
+            ? `Your balance of ${vars.amount} is overdue`
+            : `Your balance of ${vars.amount} is due on ${vars.due_date}`,
+        body: course,
+        link: "/portal/payments",
       });
-      if (!count) continue;
-      try {
-        await sendTemplate(
-          kind === "overdue" ? "instalment_overdue" : "instalment_due",
-          e.student.email,
-          vars,
-        );
-        await notify([e.student.user.id], {
-          type: kind === "overdue" ? "instalment_overdue" : "instalment_due",
-          title:
-            kind === "overdue" ? `${i.label} is overdue` : `${i.label} is due on ${vars.due_date}`,
-          link: "/portal/payments",
-        });
-        if (kind === "overdue") overdue++;
-        else dueSoon++;
-      } catch (err) {
-        console.error("Reminder failed", i.id, err);
-      }
+      if (kind === "overdue") overdue++;
+      else dueSoon++;
+    } catch (err) {
+      console.error("Reminder failed", i.id, err);
     }
   }
   return { dueSoon, overdue };

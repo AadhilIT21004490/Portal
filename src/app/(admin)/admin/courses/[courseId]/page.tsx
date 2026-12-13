@@ -41,8 +41,6 @@ export default async function CoursePage({ params }: { params: Promise<{ courseI
     grouping: course.grouping,
     currency: course.currency,
     defaultFee: course.defaultFee.toString(),
-    defaultPlan: course.defaultPlan,
-    plansAllowed: course.plansAllowed,
     syllabusCount: syllabusItems,
   };
 

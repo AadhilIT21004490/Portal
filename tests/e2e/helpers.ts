@@ -119,13 +119,13 @@ export async function createTestCourse(opts: { currency?: string; fee?: string }
   const courseId = randomUUID();
   const batchId = randomUUID();
   await pool.query(
-    `INSERT INTO courses (id, name, code, currency, default_fee, default_plan, plans_allowed, grouping, type, colour, updated_at)
-     VALUES ($1, $2, $3, $4, $5, 2, ARRAY[1,2,3], 'batch', 'standard', 'navy', now())`,
+    `INSERT INTO courses (id, name, code, currency, default_fee, grouping, type, colour, updated_at)
+     VALUES ($1, $2, $3, $4, $5, 'batch', 'standard', 'navy', now())`,
     [courseId, `E2E Course ${code}`, code, currency, fee],
   );
   await pool.query(
-    `INSERT INTO batches (id, course_id, code, status, fee, default_plan, updated_at)
-     VALUES ($1, $2, 'B1', 'upcoming', $3, 2, now())`,
+    `INSERT INTO batches (id, course_id, code, status, fee, updated_at)
+     VALUES ($1, $2, 'B1', 'upcoming', $3, now())`,
     [batchId, courseId, fee],
   );
   return { courseId, batchId, code, batchCode: "B1" };
@@ -187,7 +187,7 @@ export async function gotoStable(page: Page, url: string) {
   }
 }
 
-/** A student enrolled in a batch on the 2-payment plan (50/50), with no payments. */
+/** A student enrolled in a batch, owing the whole fee, with no payments. */
 export async function createTestEnrolment(batchId: string, currency: string, fee: string) {
   const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const userId = randomUUID();
@@ -205,20 +205,15 @@ export async function createTestEnrolment(batchId: string, currency: string, fee
     [studentId, userId, name, email],
   );
   await pool.query(
-    `INSERT INTO enrolments (id, student_id, batch_id, fee, currency, plan, updated_at)
-     VALUES ($1, $2, $3, $4, $5, 2, now())`,
+    `INSERT INTO enrolments (id, student_id, batch_id, fee, currency, updated_at)
+     VALUES ($1, $2, $3, $4, $5, now())`,
     [enrolmentId, studentId, batchId, fee, currency],
   );
-  const half = (Number(fee) / 2).toFixed(2);
-  for (const [n, label] of [
-    [1, "1st payment (advance)"],
-    [2, "Final payment"],
-  ] as const)
-    await pool.query(
-      `INSERT INTO instalments (id, enrolment_id, number, label, amount, updated_at)
-       VALUES ($1, $2, $3, $4, $5, now())`,
-      [randomUUID(), enrolmentId, n, label, half],
-    );
+  await pool.query(
+    `INSERT INTO instalments (id, enrolment_id, number, label, amount, updated_at)
+     VALUES ($1, $2, 1, 'Course fee', $3, now())`,
+    [randomUUID(), enrolmentId, fee],
+  );
   return { userId, studentId, enrolmentId, email, name };
 }
 
@@ -250,9 +245,9 @@ export async function createPendingUpload(
   const id = randomUUID();
   const lkr = (Number(amount) * Number(rate)).toFixed(2);
   await pool.query(
-    `INSERT INTO payments (id, enrolment_id, instalment_no, amount, currency, rate_to_lkr, amount_lkr,
+    `INSERT INTO payments (id, enrolment_id, amount, currency, rate_to_lkr, amount_lkr,
        applied_amount, paid_on, method, status, source, updated_at)
-     VALUES ($1, $2, 2, $3, $4, $5, $6, $3, CURRENT_DATE, 'Bank transfer', 'pending', 'student', now())`,
+     VALUES ($1, $2, $3, $4, $5, $6, $3, CURRENT_DATE, 'Bank transfer', 'pending', 'student', now())`,
     [id, enrolmentId, amount, currency, rate, lkr],
   );
   return id;
@@ -416,8 +411,8 @@ export async function createTestMockSession() {
   const courseId = randomUUID();
   const batchId = randomUUID();
   await pool.query(
-    `INSERT INTO courses (id, name, code, currency, default_fee, default_plan, plans_allowed, grouping, type, colour, mock_prices, updated_at)
-     VALUES ($1, $2, $3, 'SAR', '300', 1, ARRAY[1], 'session', 'mock_interview', 'navy',
+    `INSERT INTO courses (id, name, code, currency, default_fee, grouping, type, colour, mock_prices, updated_at)
+     VALUES ($1, $2, $3, 'SAR', '300', 'session', 'mock_interview', 'navy',
              '{"1":"300.00","2":"550.00","3":"750.00"}'::jsonb, now())`,
     [courseId, `E2E Mock Interviews ${code}`, code],
   );
@@ -436,7 +431,7 @@ export async function createTestCandidate(batchId: string, mockPackage: number, 
     `UPDATE students SET timezone = $2, target_role = 'MRICS (APC)', experience_years = 6 WHERE id = $1`,
     [s.studentId, timezone],
   );
-  await pool.query(`UPDATE enrolments SET mock_package = $2, plan = 1 WHERE id = $1`, [
+  await pool.query(`UPDATE enrolments SET mock_package = $2 WHERE id = $1`, [
     s.enrolmentId,
     mockPackage,
   ]);
@@ -449,14 +444,14 @@ export async function createTestAssessmentCourse() {
   const courseId = randomUUID();
   const batchId = randomUUID();
   await pool.query(
-    `INSERT INTO courses (id, name, code, currency, default_fee, default_plan, plans_allowed, grouping, type, colour, has_assessments, module_names, updated_at)
-     VALUES ($1, $2, $3, 'LKR', '120000', 2, ARRAY[1,2], 'batch', 'standard', 'navy', true,
+    `INSERT INTO courses (id, name, code, currency, default_fee, grouping, type, colour, has_assessments, module_names, updated_at)
+     VALUES ($1, $2, $3, 'LKR', '120000', 'batch', 'standard', 'navy', true,
              ARRAY['Measurement','Estimating','Contracts','Cost planning','Valuations','Final accounts'], now())`,
     [courseId, `E2E Advanced QS ${code}`, code],
   );
   await pool.query(
-    `INSERT INTO batches (id, course_id, code, status, fee, default_plan, updated_at)
-     VALUES ($1, $2, 'B1', 'running', '120000', 2, now())`,
+    `INSERT INTO batches (id, course_id, code, status, fee, updated_at)
+     VALUES ($1, $2, 'B1', 'running', '120000', now())`,
     [batchId, courseId],
   );
   return { courseId, batchId, code, batchCode: "B1" };

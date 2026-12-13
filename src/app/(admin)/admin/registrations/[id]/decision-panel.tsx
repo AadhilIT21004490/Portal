@@ -10,20 +10,17 @@ import { Field } from "@/components/ui/field";
 import { FormMessage } from "@/components/ui/form-message";
 import { SelectField } from "@/components/ui/select-field";
 import { TextareaField } from "@/components/ui/textarea-field";
-import { PLAN_LABELS } from "@/lib/courses";
 import { PAYMENT_CURRENCIES } from "@/lib/currency";
 import { formatAmount } from "@/lib/money";
 import { approveRegistrationAction, rejectRegistrationAction } from "../actions";
 
 /**
- * Approve (creates the account, enrolment, instalments and confirmed first
- * payment, and emails sign-in details) or reject with a reason (FR-12.2).
+ * Approve (creates the account, enrolment and confirmed first payment, and emails sign-in details) or reject with a reason (FR-12.2).
  */
 export function DecisionPanel({
   id,
   isMock,
   currency: courseCurrency,
-  plansAllowed,
   mockPrices,
   rates,
   defaults,
@@ -31,7 +28,6 @@ export function DecisionPanel({
   id: string;
   isMock: boolean;
   currency: string;
-  plansAllowed: number[];
   mockPrices: Record<string, string>;
   rates: Record<string, string | null>;
   defaults: Record<string, string>;
@@ -70,12 +66,12 @@ export function DecisionPanel({
       <Card>
         <CardTitle>Approve</CardTitle>
         <p className="mt-1 text-sm text-muted">
-          Check the receipt first. Approving creates the student&apos;s account, enrolment and
-          instalments, records this payment as confirmed, and emails a set-password link.
+          Check the receipt first. Approving creates the student&apos;s account and enrolment,
+          records this payment as confirmed (any balance stays due), and emails a set-password link.
         </p>
         <form onSubmit={approve} className="mt-4 grid gap-4" noValidate>
           {error && <FormMessage tone="error">{error}</FormMessage>}
-          {isMock ? (
+          {isMock && (
             <SelectField
               label="Mock package"
               name="mockPackage"
@@ -90,16 +86,7 @@ export function DecisionPanel({
               }))}
               error={fe("mockPackage")}
             />
-          ) : (
-            <SelectField
-              label="Payment plan"
-              name="plan"
-              defaultValue={defaults.plan}
-              options={plansAllowed.map((n) => ({ value: String(n), label: PLAN_LABELS[n]! }))}
-              error={fe("plan")}
-            />
           )}
-          {isMock && <input type="hidden" name="plan" value="1" />}
           <Field
             label={`Course fee (${courseCurrency})`}
             name="fee"

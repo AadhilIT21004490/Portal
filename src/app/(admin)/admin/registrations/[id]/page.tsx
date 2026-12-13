@@ -5,7 +5,6 @@ import { z } from "zod";
 import { FileChip, StatusTag, WhatsAppLink } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardTitle } from "@/components/ui/card";
-import { PLAN_LABELS } from "@/lib/courses";
 import { formatDateTime, formatDay, parseDateInput } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { DECLARATIONS, ID_TYPES, TIME_ZONES, WORK_STATUSES } from "@/lib/registration";
@@ -83,9 +82,12 @@ export default async function RegistrationPage({ params }: { params: Promise<{ i
     [
       "Payment",
       [
-        isMock
-          ? ["Mock package", `${a.mockPackage} mock${(a.mockPackage ?? 1) > 1 ? "s" : ""}`]
-          : ["Payment plan", PLAN_LABELS[a.plan] ?? String(a.plan)],
+        ...(isMock
+          ? ([["Mock package", `${a.mockPackage} mock${(a.mockPackage ?? 1) > 1 ? "s" : ""}`]] as [
+              string,
+              React.ReactNode,
+            ][])
+          : []),
         ["Amount paid", formatMoney(a.amountPaid, a.currency)],
         ["Payment date", paidOn ? formatDay(paidOn) : a.paymentDate],
         ["Method", a.paymentMethod],
@@ -172,11 +174,9 @@ export default async function RegistrationPage({ params }: { params: Promise<{ i
               id={reg.id}
               isMock={isMock}
               currency={reg.course.currency}
-              plansAllowed={reg.course.plansAllowed}
               mockPrices={prices}
               rates={rates}
               defaults={{
-                plan: String(a.plan),
                 mockPackage: String(a.mockPackage ?? ""),
                 fee,
                 amount: a.amountPaid,

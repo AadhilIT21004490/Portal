@@ -44,7 +44,7 @@ Requirement IDs (FR-x.y, NFR-x.y) are fixed so they can be referenced in tickets
 
 ### A1.1 Scope
 
-- **In scope:** course and batch management; student records; class calendar and materials; multi-currency payments and instalments; student payment uploads; finance (income, expenses, tax); notices; mock interview reports; Advanced QS'ing module assessments; notifications; online registration forms.
+- **In scope:** course and batch management; student records; class calendar and materials; multi-currency payments and balances due; student payment uploads; finance (income, expenses, tax); notices; mock interview reports; Advanced QS'ing module assessments; notifications; online registration forms.
 - **Out of scope for release 1:** attendance tracking; lifetime-access requests; online card payment gateway; live video classes inside the portal (Microsoft Teams or Zoom links are used); a native mobile app (the web app is mobile responsive).
 
 ### A1.2 Courses at launch
@@ -74,7 +74,7 @@ Several people can hold the Admin role. Every admin has full rights.
 
 - **Batch:** one intake of a course with start and end dates (for example QS Practice B12).
 - **Session:** one intake of the Mock Interview Program (for example Nov 2026 APC).
-- **Instalment plan:** full payment, 2 payments (advance + final) or 3 payments.
+- **Balance due:** the course fee (after any discount) minus confirmed payments. There are no payment plans: a student pays any amount, any number of times (D-7).
 - **Locked rate:** the exchange rate to LKR saved with a payment on its payment date and never changed afterwards.
 - **Branding:** ACL logo; fonts **Inter** (text), **Plus Jakarta Sans** (headings and key figures) and **JetBrains Mono** (codes); colours **#0F3590** (primary), **#F5925A** (accent), **#F4F1EA** (page background).
 
@@ -101,8 +101,8 @@ The admin portal opens on a dashboard of course tiles. Each course opens its bat
 | FR-2.1 | Show one tile per course in a distinct colour, with batch/session count, total students, overdue count and the running batch. Tile colours are shades of #0F3590 and #F5925A. | Must |
 | FR-2.2 | Show a payments overview box: total fee, paid and outstanding in LKR across all courses, linking to All payments. | Must |
 | FR-2.3 | Show a finance summary: income, expenses, profit before tax, tax and profit after tax for the selected year. | Must |
-| FR-2.4 | Show alerts: new student payment uploads, new registrations, overdue instalments, mock reports pending or overdue, assessment submissions to mark. | Must |
-| FR-2.5 | Add a new course: name, code, currency, fee, instalment plans, grouping (batch or session), syllabus, tile colour. | Must |
+| FR-2.4 | Show alerts: new student payment uploads, new registrations, overdue balances, mock reports pending or overdue, assessment submissions to mark. | Must |
+| FR-2.5 | Add a new course: name, code, currency, fee, grouping (batch or session), syllabus, tile colour. | Must |
 | FR-2.6 | Show "Coming up": classes and mock interviews in the next 14 days. | Should |
 
 ### A2.3 Courses, batches and sessions
@@ -111,14 +111,14 @@ The admin portal opens on a dashboard of course tiles. Each course opens its bat
 | --- | --- | --- |
 | FR-3.1 | Inside a course, show summary boxes (batches, total students, total fee, paid, outstanding) and one box per batch/session. | Must |
 | FR-3.2 | Each batch box shows code, status, start date, end date, class days and time, total classes and classes completed. | Must |
-| FR-3.3 | Create, edit and close a batch or session; set its course fee and plan, status (Upcoming, Running, Completed), class days, class time and WhatsApp group link. | Must |
+| FR-3.3 | Create, edit and close a batch or session; set its course fee and fee due date, status (Upcoming, Running, Completed), class days, class time and WhatsApp group link. | Must |
 | FR-3.4 | Keep a per-course syllabus (class number and topic) used to pre-fill the class calendar of new batches and to pre-upload class materials. | Must |
 
 ### A2.4 Students and candidates
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-4.1 | Student list per batch with name, batch, location, working/studying, email, clickable WhatsApp, total fee, paid, balance, 1st payment, 2nd payment, final payment and a totals row. A "Balance payment reminder" button emails students about due payments; a WhatsApp reminder link with a prefilled message sits beside it. | Must |
+| FR-4.1 | Student list per batch with name, batch, location, working/studying, email, clickable WhatsApp, total fee, paid, balance, balance due date and status, and a totals row. A "Balance payment reminder" button emails students about due payments; a WhatsApp reminder link with a prefilled message sits beside it. | Must |
 | FR-4.2 | Add, edit, move to another batch and deactivate a student; record ID type and number. | Must |
 | FR-4.3 | Student profile shows details, payments, a deactivate button, materials, and course-specific tabs (mock interviews or assessments). | Must |
 | FR-4.4 | Search and filter students across all courses by name, email, phone or batch. | Should |
@@ -143,11 +143,11 @@ IDs FR-7.x are kept from version 1 so existing tickets still match.
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-7.1 | Each enrolment has a plan (full, 2 or 3 payments) with instalment amounts and due dates. Default splits are 50/50 and 40/30/30. Confirmed payments fill instalments in order; each instalment shows Paid, Part paid, Due or Overdue. | Must |
-| FR-7.2 | Record a payment: instalment, amount, currency (LKR, SAR, AED, USD, QAR, OMR, KWD, BHD, other), payment date, method, bank name, receipt number, receipt files. | Must |
+| FR-7.1 | Each enrolment owes one course fee (after discount) with a due date. There are no payment plans: the student pays any amount, any number of times (D-7). What is not yet paid is the balance due, shown in a "Due payment" section on the admin student profile and the student portal, with its status: Paid, Part paid, Due or Overdue. | Must |
+| FR-7.2 | Record a payment: amount, currency (LKR, SAR, AED, USD, QAR, OMR, KWD, BHD, other), payment date, method, bank name, receipt number, receipt files. | Must |
 | FR-7.3 | For a non-LKR payment, store the exchange rate to LKR for the payment date and the LKR value; the rate is locked once saved. Entering a rate on a payment never changes the default rate in Settings. | Must |
 | FR-7.4 | Per student, show total course fee, paid and outstanding, a full payment history, and a discount flag when ACL has given a discount. | Must |
-| FR-7.5 | Instalments past their due date and unpaid are flagged Overdue. | Must |
+| FR-7.5 | A balance still owed after its due date is flagged Overdue. | Must |
 | FR-7.6 | All payments page across courses with filters for year, month, course, batch and status; totals in LKR; LKR received by month × course; one card per course with a row per batch. | Must |
 | FR-7.7 | Student-uploaded payments appear as Pending and do **not** count as paid. ACL confirms or rejects each with a note; only confirmed payments count towards paid. The student sees pending uploads as "awaiting check". | Must |
 | FR-7.8 | Every change to a payment is kept in an audit log (who, when, before, after). | Should |
@@ -221,8 +221,8 @@ A student signs in and lands on their own portal. Everything they see is filtere
 | --- | --- | --- |
 | FR-15.1 | Home shows course, batch, start and end dates, classes completed of total, the next class or mock with its Join link, latest notices and the batch WhatsApp group link. | Must |
 | FR-15.2 | My classes: month-by-month list with each class's topic, date, meeting link and a materials panel marked "Ready to view" when files exist; files open or download. | Must |
-| FR-15.3 | My payments: Payment 1/2/3 with amount, due date and status, total course fee, paid, outstanding and history (same figures as the admin view). | Must |
-| FR-15.4 | Pay & upload: the student picks which payment, enters amount, currency, payment date, method, bank name and receipt number, and attaches the receipt (PDF or image, up to 10 MB each). The payment shows as Pending until ACL confirms. | Must |
+| FR-15.3 | My payments: total course fee, paid, the balance due with its due date and status, and history (same figures as the admin view). | Must |
+| FR-15.4 | Pay & upload: the student enters any amount, currency, payment date, method, bank name and receipt number, and attaches the receipt (PDF or image, up to 10 MB each). The payment shows as Pending until ACL confirms. | Must |
 | FR-15.5 | ACL is notified of each upload on the dashboard and under the student's name in the batch; the student is notified when it is confirmed or rejected. | Must |
 | FR-15.6 | Notices from ACL for their batch and course. | Must |
 | FR-15.8 | Mock Interview candidates: Mock 1/2/3 schedule with date, time and Teams link under each mock, report download and shared score sheet when sent, and study materials. | Must |
@@ -243,7 +243,7 @@ The forms are part of the same Next.js app at a public URL per batch (for exampl
 | FR-16.3 | Step 1, Course & details: course and batch (from link), full name as on ID, email, WhatsApp with country code, country, city. | Must |
 | FR-16.4 | Step 2, Identity: ID type dropdown (Sri Lanka NIC, UAE Emirates ID, Saudi Iqama / National ID, Qatar ID, Oman Resident Card / Civil ID, Kuwait Civil ID, Bahrain CPR, Passport, Other) and ID number with a format hint. | Must |
 | FR-16.5 | Step 3, Work, study & course questions: working/studying, job title and company, highest qualification, how they heard about ACL, plus course-specific questions. | Must |
-| FR-16.6 | Step 4, Payment & receipt: payment plan, amount paid, currency, payment date, bank name, receipt number, receipt upload (JPG, PNG or PDF, up to 10 MB, 1 to 3 files). | Must |
+| FR-16.6 | Step 4, Payment & receipt: the course fee is shown; the applicant enters any amount paid, currency, payment date, bank name, receipt number, receipt upload (JPG, PNG or PDF, up to 10 MB, 1 to 3 files). | Must |
 | FR-16.7 | Step 5, Confirm & submit: required declarations (details correct, terms and refund policy, data storage) and optional WhatsApp group and newsletter opt-ins. | Must |
 | FR-16.8 | After submit: thank-you screen, confirmation email to the applicant, email to admin@aclacademysl.com, and a new item in the Registrations inbox (FR-12.1). | Must |
 | FR-16.9 | Reject duplicate submissions with the same email for the same batch, and protect the form with a CAPTCHA. | Should |
@@ -253,7 +253,7 @@ The forms are part of the same Next.js app at a public URL per batch (for exampl
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | FR-17.1 | In-app notification bell for admins and students with unread count. | Must |
-| FR-17.2 | Email notifications for: account access, class rescheduled, payment confirmed or rejected, instalment due in 3 days and overdue, mock report sent, assessment marked, new notice. | Must |
+| FR-17.2 | Email notifications for: account access, class rescheduled, payment confirmed or rejected, balance due in 3 days and overdue, mock report sent, assessment marked, new notice. | Must |
 | FR-17.3 | WhatsApp click-to-chat links on every phone number. | Must |
 | FR-17.4 | Automated WhatsApp messages through the WhatsApp Business API. | Could |
 
@@ -350,7 +350,7 @@ The build order follows the data: auth and schema, then courses and batches, the
 | Batch workspace (class courses) | Sidebar: Student details, Classes & slides, Assessments (Advanced QS'ing only), Payments, Notices, Batch settings, Student portal preview; other batches listed below | `/admin/courses/[courseId]/[batchId]/*` | 3 to 7 |
 | Session workspace (Mock Interview) | Sidebar: Candidate details, Interview schedule, Interview reports, Payments, Notices, Session settings | same pattern | 7 |
 | Batch payments | Sub-tabs: Fees by student, Student uploads, Overdue, Payment history (in LKR with rate) | `.../payments` | 4 |
-| Student profile | Details, payment plan with instalment status, payments received, portal access | `/admin/students/[id]` | 3, 4 |
+| Student profile | Details, due payment (balance, due date, status), payments received, portal access | `/admin/students/[id]` | 3, 4 |
 | Candidate page | Tabs: Mock schedule, Interview reports, Study materials, Payments, Details | `.../people/[id]` | 7 |
 | Student portal | Welcome hero with "Next up" and Join; notices; one section per enrolment (class schedule by month with "Ready to view" materials, My payments with Pay & upload, module assessments) | `/portal` | 6 |
 
@@ -397,7 +397,7 @@ The prototype also has attendance and lifetime-access request screens. **Do not 
 - **One permission helper.** Every Server Action and Route Handler calls `requireAdmin()` or `requireOwnStudent()` first.
 - **Business logic in `src/server/`.** It is the only code that touches the database.
 - **Money is never a JS float.** Amounts move as strings or `Prisma.Decimal`; totals are summed in SQL.
-- **Statuses are computed.** Instalment overdue, report Pending/Overdue, assessment Overdue and class upcoming/completed come from dates in one tested module (`src/server/status.ts`). Cron jobs only send emails.
+- **Statuses are computed.** Balance overdue, report Pending/Overdue, assessment Overdue and class upcoming/completed come from dates in one tested module (`src/server/status.ts`). Cron jobs only send emails.
 - **Audit by default.** A Prisma client extension writes `audit_log` rows for students, enrolments, payments, refunds, expenses and settings.
 - **One payments service.** The admin views and the student portal read payment figures from the same functions, so they always match (FR-15.3).
 
@@ -445,13 +445,13 @@ Every table has `id` (UUID), `created_at`, `updated_at` and `archived_at` (soft 
 | Table | Key fields | Requirement |
 | --- | --- | --- |
 | users | email, password_hash, role (`admin`, `student`), name, phone, active, totp_secret, failed_logins, locked_until, must_change_password | FR-1.x, NFR-1.2, NFR-1.4 |
-| courses | name, code, description, currency, default_fee, default_plan (1–3), plans_allowed, grouping (`batch`, `session`), type (`standard`, `mock_interview`), colour, has_assessments, module_names (6), mock_prices (JSON: 1→300, 2→550, 3→750) | FR-2.5 |
+| courses | name, code, description, currency, default_fee, grouping (`batch`, `session`), type (`standard`, `mock_interview`), colour, has_assessments, module_names (6), mock_prices (JSON: 1→300, 2→550, 3→750) | FR-2.5 |
 | syllabus_items | course_id, number, topic; files for pre-uploaded materials | FR-3.4, FR-5.2 |
-| batches | course_id, code, start_date, end_date, total_classes, status (`upcoming`, `running`, `completed`), class_days, class_time, whatsapp_group_url | FR-3.x |
+| batches | course_id, code, start_date, end_date, total_classes, status (`upcoming`, `running`, `completed`), class_days, class_time, fee, fee_due_date, whatsapp_group_url | FR-3.x |
 | students | user_id, full_name, email, whatsapp, country, city, location, work_status, job_title, company, id_type, id_number, timezone, target_role, experience_years | FR-4.x, FR-10.8 |
-| enrolments | student_id, batch_id, fee, currency, plan, discount_amount, discount_note, mock_package (1–3), status | FR-4.7, FR-7.4 |
-| instalments | enrolment_id, number (1–3), label, amount, due_date | FR-7.1 |
-| payments | enrolment_id, instalment_no, amount, currency, rate_to_lkr, amount_lkr, rate_locked_at, paid_on, method, bank_name, receipt_no, status (`pending`, `confirmed`, `rejected`), source (`admin`, `student`, `registration`), confirmed_by, confirmed_at, review_note | FR-7.x |
+| enrolments | student_id, batch_id, fee, currency, discount_amount, discount_note, mock_package (1–3), status | FR-4.7, FR-7.4 |
+| instalments | enrolment_id, number (1), label ("Course fee"), amount (net fee), due_date, reminder stamps: one live row per enrolment | FR-7.1 |
+| payments | enrolment_id, amount, currency, rate_to_lkr, amount_lkr, rate_locked_at, paid_on, method, bank_name, receipt_no, status (`pending`, `confirmed`, `rejected`), source (`admin`, `student`, `registration`), confirmed_by, confirmed_at, review_note | FR-7.x |
 | refunds | enrolment_id, amount, currency, rate_to_lkr, amount_lkr, refunded_on, reason | FR-4.5 |
 | classes | batch_id, applies_to_all_batches, number, topic, starts_at (nullable), meeting_link, lecturer, notes, status | FR-5.x |
 | mocks | enrolment_id, number (1–3), kind, interviewer, starts_at, teams_link, status (`scheduled`, `completed`, `cancelled`, `no_show`), notes, report_sent_at | FR-10.3, FR-10.4 |
@@ -518,7 +518,7 @@ Each phase ends with something ACL can click through on staging. A phase is done
 - [ ] Public multi-step form at `/register/[course]/[batch]`: 5 steps, progress bar, per-step Zod validation, one page on desktop (FR-16.1 to FR-16.7)
 - [ ] Mock Interview form with session, package 1/2/3, CV and case study uploads (FR-12.3)
 - [ ] Turnstile, rate limit, duplicate-email block; thank-you screen and confirmation emails (FR-16.8, FR-16.9)
-- [ ] Registrations inbox; approve (create user, student, enrolment, instalments and first payment, send access email) or reject with a reason (FR-12.1, FR-12.2, FR-1.2)
+- [ ] Registrations inbox; approve (create user, student, enrolment and first payment, send access email) or reject with a reason (FR-12.1, FR-12.2, FR-1.2)
 - [ ] Batch student list with all FR-4.1 columns, totals row and clickable WhatsApp links (FR-4.1, FR-17.3)
 - [ ] Student add, edit, move batch, deactivate; profile page; several enrolments per student (FR-4.2, FR-4.3, FR-4.7)
 - [ ] Global search and filter; export batch list to Excel/CSV (FR-4.4, FR-4.6)
@@ -527,7 +527,7 @@ Each phase ends with something ACL can click through on staging. A phase is done
 
 ### Phase 4: Payments (weeks 8 to 10)
 
-- [ ] Instalment plans (full, 2, 3) with default splits 50/50 and 40/30/30; confirmed payments fill instalments in order; Paid / Part paid / Due / Overdue (FR-7.1, FR-7.5)
+- [ ] One course fee per enrolment, any amount paid towards it; balance due with Paid / Part paid / Due / Overdue (FR-7.1, FR-7.5, D-7)
 - [ ] Record payment with currency, method, bank, receipt number and files; rate pre-filled from Settings and locked on save (FR-7.2, FR-7.3)
 - [ ] Per-student totals, history and discount flag (FR-7.4)
 - [ ] Pending queue for student uploads: confirm or reject with a note; pending never counts as paid (FR-7.7)
@@ -617,8 +617,8 @@ Payments (phase 4) is the longest and riskiest phase, so it gets 3 weeks and the
 
 | Area | What is tested | Tool |
 | --- | --- | --- |
-| Payments | Totals, balance, discounts, refunds, FX conversion to LKR, rate lock, instalment fill order, pending excluded from paid | Vitest |
-| Status rules | Instalment overdue; mock report Sent / Pending (≤ 3 days) / Overdue (> 3 days); assessment overdue; class upcoming/today/completed | Vitest with a fixed clock |
+| Payments | Totals, balance, discounts, refunds, FX conversion to LKR, rate lock, balance due, pending excluded from paid | Vitest |
+| Status rules | Balance overdue; mock report Sent / Pending (≤ 3 days) / Overdue (> 3 days); assessment overdue; class upcoming/today/completed | Vitest with a fixed clock |
 | Access control | Student A gets 403 on student B's payments, files and profile; admin-only fields (ID numbers) hidden from students | Vitest + Playwright |
 | Key journeys | Register → approve → sign in → upload payment → confirm; class reschedule email | Playwright on staging |
 | Performance | 100 concurrent users, p95 API time under 500 ms | k6 against staging |
@@ -643,6 +643,7 @@ Payments (phase 4) is the longest and riskiest phase, so it gets 3 weeks and the
 | D-4 | Approving a registration creates the student account. There is no manual account linking. | FR-1.2, FR-12.2 |
 | D-5 | Fonts are Inter (text), Plus Jakarta Sans (headings, key figures) and JetBrains Mono (codes); changed from Poppins-only at ACL's request, Dec 2026. Colours are #0F3590, #F5925A and #F4F1EA. | NFR-4.2 |
 | D-6 | Only three roles: Admin (Super admin), Student (students and candidates), Applicant. No lecturer role. | A1.3 |
+| D-7 | No payment plans (full, 2 or 3 payments). Students pay any amount towards the course fee; the rest shows as the balance due on the admin student profile, the batch views and the student portal. Changed at ACL's request, Dec 2026. | FR-2.5, FR-3.3, FR-4.1, FR-7.1, FR-7.2, FR-7.5, FR-15.3, FR-15.4, FR-16.6 |
 
 ## C2. Corrections made to version 1
 
@@ -661,7 +662,7 @@ Payments (phase 4) is the longest and riskiest phase, so it gets 3 weeks and the
 | O-2 | Exchange rate source: entered manually by ACL, or fetched daily from a rates API (for example the Central Bank of Sri Lanka) and editable? There is no official Google conversion API. | Manual for release 1, with a "check on Google" link | Phase 4 |
 | O-3 | Should students sign in with email and password only, or also with Google/Microsoft? | Email and password only for release 1 | Phase 1 |
 | O-4 | Refund policy text for the registration form. | ACL supplies | Phase 3 |
-| O-5 | Instalment due dates: fixed per batch, or set per student? | Default from the batch, editable per student | Phase 4 |
+| O-5 | Fee due dates: fixed per batch, or set per student? | Default from the batch, editable per student | Phase 4 |
 | O-6 | FR-1.2 says a system-generated password is emailed. | Send a one-time "set your password" link instead; it is safer and meets the same need | Phase 3 |
 | O-7 | Allowed file types. | PDF, Word, PowerPoint, Excel, images, ZIP; 25 MB for materials, 10 MB for receipts | Phase 1 |
 | O-8 | Hosting budget and preferred provider. | Vercel + Neon (Singapore) | Phase 0 |

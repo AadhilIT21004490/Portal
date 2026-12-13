@@ -1,7 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
-import { BATCH_STATUS_LABELS, PLAN_LABELS } from "@/lib/courses";
+import { BATCH_STATUS_LABELS } from "@/lib/courses";
 import { formatClockTime, formatDay, toDateInputValue } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { CopyButton } from "@/components/kit";
@@ -33,8 +33,6 @@ export default async function BatchSettingsPage({
     grouping: course.grouping,
     currency: course.currency,
     defaultFee: course.defaultFee.toString(),
-    defaultPlan: course.defaultPlan,
-    plansAllowed: course.plansAllowed,
     syllabusCount: isBatch ? await syllabusCount(course.id) : 0,
   };
   const values: BatchValues = {
@@ -47,13 +45,9 @@ export default async function BatchSettingsPage({
     classStartTime: batch.classStartTime ?? "",
     classEndTime: batch.classEndTime ?? "",
     fee: batch.fee?.toString() ?? "",
-    defaultPlan: String(batch.defaultPlan ?? course.defaultPlan),
     whatsappGroupUrl: batch.whatsappGroupUrl ?? "",
-    firstDueDate: toDateInputValue(batch.firstDueDate),
-    secondDueDate: toDateInputValue(batch.secondDueDate),
-    finalDueDate: toDateInputValue(batch.finalDueDate),
+    feeDueDate: toDateInputValue(batch.feeDueDate),
   };
-  const due = (d: Date | null) => (d ? formatDay(d) : "Not set");
 
   const time = [batch.classStartTime, batch.classEndTime]
     .filter((t): t is string => !!t)
@@ -71,16 +65,9 @@ export default async function BatchSettingsPage({
           ["Class time (Sri Lanka)", time || "Not set"],
           ["Total classes", batch.totalClasses ?? "Not set"],
           ["Course fee", batch.fee ? formatMoney(batch.fee, course.currency) : "Not set"],
-          ["Default payment plan", PLAN_LABELS[batch.defaultPlan ?? course.defaultPlan]],
         ] as [string, React.ReactNode][])
       : []),
-    ...(isBatch
-      ? ([
-          ["1st payment due", due(batch.firstDueDate)],
-          ["2nd payment due (3-payment plan)", due(batch.secondDueDate)],
-          ["Final payment due", due(batch.finalDueDate)],
-        ] as [string, React.ReactNode][])
-      : ([["Payment due", due(batch.firstDueDate)]] as [string, React.ReactNode][])),
+    ["Fee due by", batch.feeDueDate ? formatDay(batch.feeDueDate) : "Not set"],
     [
       "Registration link",
       batch.status === "completed" ? (
