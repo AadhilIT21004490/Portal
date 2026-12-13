@@ -3,12 +3,6 @@
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 
-export const PLAN_LABELS: Record<number, string> = {
-  1: "Full payment",
-  2: "2 payments (advance + final)",
-  3: "3 payments",
-};
-
 export const MODULE_COUNT = 6;
 export const MOCK_PACKAGES = [1, 2, 3] as const;
 

@@ -36,9 +36,8 @@ export interface RegistrationFormProps {
   batchCode: string;
   batchDates: string | null;
   currency: string;
-  /** Allowed plans with their instalment amounts, already formatted. */
-  plans: { plan: number; label: string; amounts: string[] }[];
-  defaultPlan: number;
+  /** The course fee, already formatted (class courses). */
+  courseFee: string;
   /** Mock packages: number of mocks -> formatted price. */
   mockPrices: { count: number; price: string }[];
   policyAvailable: boolean;
@@ -74,7 +73,6 @@ const STEP_FIELDS: string[][] = [
     "caseStudies",
   ],
   [
-    "plan",
     "mockPackage",
     "amountPaid",
     "currency",
@@ -416,7 +414,6 @@ export function RegistrationForm(props: RegistrationFormProps) {
         {kind === "mock" ? (
           <fieldset className="grid gap-2" data-slot="mockPackage" tabIndex={-1}>
             <legend className="mb-1 text-sm font-medium">How many mock interviews?</legend>
-            <input type="hidden" name="plan" value="1" />
             {props.mockPrices.map((m) => (
               <Choice
                 key={m.count}
@@ -429,20 +426,13 @@ export function RegistrationForm(props: RegistrationFormProps) {
             {e("mockPackage") && <p className="text-xs text-danger">{e("mockPackage")}</p>}
           </fieldset>
         ) : (
-          <fieldset className="grid gap-2">
-            <legend className="mb-1 text-sm font-medium">Payment plan</legend>
-            {props.plans.map((p) => (
-              <Choice
-                key={p.plan}
-                name="plan"
-                value={String(p.plan)}
-                defaultChecked={p.plan === props.defaultPlan}
-                title={p.label}
-                detail={p.amounts.join(" + ")}
-              />
-            ))}
-            {e("plan") && <p className="text-xs text-danger">{e("plan")}</p>}
-          </fieldset>
+          <div className="rounded-xl border border-line bg-page px-4 py-3">
+            <p className="text-sm text-muted">Course fee</p>
+            <p className="font-display text-lg font-semibold">{props.courseFee}</p>
+            <p className="mt-1 text-xs text-muted">
+              Pay any amount now. The balance stays due and you can pay it from your student portal.
+            </p>
+          </div>
         )}
         <div className="grid gap-4 tab:grid-cols-[1fr_9rem]">
           <Field

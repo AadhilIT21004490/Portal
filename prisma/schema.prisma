@@ -5,8 +5,8 @@
 // by hand at the end of the migration SQL.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
   // NFR-2.1: nested includes load in one SQL query (LATERAL joins), not one round trip per level.
   previewFeatures = ["relationJoins"]
 }
@@ -234,9 +234,6 @@ model Course {
   description    String?
   currency       String         @db.VarChar(3)
   defaultFee     Decimal        @map("default_fee") @db.Decimal(14, 2)
-  /// Default instalment plan: 1 = full, 2 = advance + final, 3 = three payments (FR-7.1).
-  defaultPlan    Int            @default(1) @map("default_plan")
-  plansAllowed   Int[]          @default([1]) @map("plans_allowed")
   grouping       CourseGrouping
   type           CourseType     @default(standard)
   /// Key of COURSE_TONES (src/components/kit/tones.ts).
@@ -292,13 +289,9 @@ model Batch {
   classEndTime     String?     @map("class_end_time") @db.VarChar(5)
   /// Course fee for this batch (FR-3.3); new enrolments copy it. Null for sessions (package prices).
   fee              Decimal?    @db.Decimal(14, 2)
-  defaultPlan      Int?        @map("default_plan")
   whatsappGroupUrl String?     @map("whatsapp_group_url")
-  /// Default instalment due dates for new enrolments (O-5): 1st, 2nd, final.
-  /// Plan 1 uses the first; plan 2 the first and final. Sessions use the first.
-  firstDueDate     DateTime?   @map("first_due_date") @db.Date
-  secondDueDate    DateTime?   @map("second_due_date") @db.Date
-  finalDueDate     DateTime?   @map("final_due_date") @db.Date
+  /// Default date the course fee is due by, for new enrolments (O-5); editable per student.
+  feeDueDate       DateTime?   @map("fee_due_date") @db.Date
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
   archivedAt       DateTime?   @map("archived_at") @db.Timestamptz(3)
@@ -420,15 +413,13 @@ model Student {
   @@map("students")
 }
 
-/// A student in one batch or session, with their fee and plan (FR-4.7, FR-7.1, FR-7.4).
+/// A student in one batch or session, with their fee (FR-4.7, FR-7.1, FR-7.4).
 model Enrolment {
   id             String          @id @default(uuid()) @db.Uuid
   studentId      String          @map("student_id") @db.Uuid
   batchId        String          @map("batch_id") @db.Uuid
   fee            Decimal         @db.Decimal(14, 2)
   currency       String          @db.VarChar(3)
-  /// 1 = full, 2 = advance + final, 3 = three payments.
-  plan           Int
   discountAmount Decimal         @default(0) @map("discount_amount") @db.Decimal(14, 2)
   discountNote   String?         @map("discount_note")
   /// Mock Interview Program: number of mocks bought (1 to 3).
@@ -452,7 +443,8 @@ model Enrolment {
   @@map("enrolments")
 }
 
-/// One instalment of an enrolment's plan (FR-7.1). Amounts add up to fee minus discount.
+/// The course fee an enrolment owes (FR-7.1): one live row per enrolment, for fee minus
+/// discount, with its due date. Students pay any amount towards it.
 model Instalment {
   id            String    @id @default(uuid()) @db.Uuid
   enrolmentId   String    @map("enrolment_id") @db.Uuid
@@ -478,7 +470,6 @@ model Instalment {
 model Payment {
   id            String        @id @default(uuid()) @db.Uuid
   enrolmentId   String        @map("enrolment_id") @db.Uuid
-  instalmentNo  Int?          @map("instalment_no")
   amount        Decimal       @db.Decimal(14, 2)
   currency      String        @db.VarChar(3)
   /// Locked rate to LKR on the payment date (FR-7.3, NFR-5.2). 1 for LKR.

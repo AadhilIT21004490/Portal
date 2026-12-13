@@ -3,9 +3,9 @@ import { notFound } from "next/navigation";
 import { Eye } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { StackTable, StatusTag, WhatsAppLink } from "@/components/kit";
+import { DuePayment, StackTable, StatusTag, WhatsAppLink } from "@/components/kit";
 import { Card } from "@/components/ui/card";
-import { groupWord, PLAN_LABELS } from "@/lib/courses";
+import { groupWord } from "@/lib/courses";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { formatMoney, toCents } from "@/lib/money";
 import { ID_TYPES, TIME_ZONES, WORK_STATUSES } from "@/lib/registration";
@@ -14,8 +14,8 @@ import { listBatches } from "@/server/services/batches";
 import { studentProfile } from "@/server/services/students";
 import { studentValues } from "../student-values";
 import {
-  DueDatesDialog,
-  FeePlanDialog,
+  DueDateDialog,
+  FeeDialog,
   PaymentActions,
   RecordPaymentDialog,
   RefundDialog,
@@ -47,7 +47,7 @@ function Details({ rows }: { rows: [string, React.ReactNode][] }) {
   );
 }
 
-/** FR-4.3: one student's details, enrolments, instalments and payments. FR-4.7: several enrolments. */
+/** FR-4.3: one student's details, enrolments, balance due and payments. FR-4.7: several enrolments. */
 export default async function StudentProfilePage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
@@ -205,28 +205,28 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                   >
                     {course.name} · {e.batch.code}
                   </Link>
-                  <p className="text-sm text-muted">
-                    {e.mockPackage
-                      ? `${e.mockPackage} mock${e.mockPackage === 1 ? "" : "s"}`
-                      : PLAN_LABELS[e.plan]}
-                    {e.status === "withdrawn" && " · Withdrawn"}
-                  </p>
+                  {(e.mockPackage || e.status === "withdrawn") && (
+                    <p className="text-sm text-muted">
+                      {e.mockPackage
+                        ? `${e.mockPackage} mock${e.mockPackage === 1 ? "" : "s"}`
+                        : null}
+                      {e.mockPackage && e.status === "withdrawn" && " · "}
+                      {e.status === "withdrawn" && "Withdrawn"}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <RecordPaymentDialog enrolment={ref} rates={rates} today={today} />
-                  <FeePlanDialog
+                  <FeeDialog
                     enrolmentId={e.id}
                     values={{
                       fee: e.fee.toString(),
                       discountAmount: e.discountAmount.toFixed(2),
                       discountNote: e.discountNote ?? "",
-                      plan: e.plan,
                       currency: e.currency,
                     }}
-                    plansAllowed={course.plansAllowed}
-                    mock={course.type === "mock_interview"}
                   />
-                  <DueDatesDialog enrolment={ref} />
+                  <DueDateDialog enrolment={ref} />
                   {toCents(m.paid) > 0n && (
                     <RefundDialog enrolment={ref} rates={rates} today={today} />
                   )}
@@ -335,37 +335,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                   </ul>
                 </div>
               )}
-              <h3 className="mb-2 text-sm font-semibold">Instalments</h3>
-              <StackTable
-                caption="Instalments"
-                rows={m.instalments}
-                rowKey={(i) => String(i.number)}
-                columns={[
-                  { key: "label", header: "Instalment", primary: true, cell: (i) => i.label },
-                  {
-                    key: "amount",
-                    header: "Amount",
-                    align: "right",
-                    cell: (i) => formatMoney(i.amount, e.currency),
-                  },
-                  {
-                    key: "paid",
-                    header: "Paid",
-                    align: "right",
-                    cell: (i) => formatMoney(i.paid, e.currency),
-                  },
-                  {
-                    key: "due",
-                    header: "Due",
-                    cell: (i) => (i.dueDate ? formatDay(i.dueDate) : "Not set"),
-                  },
-                  {
-                    key: "status",
-                    header: "Status",
-                    cell: (i) => <StatusTag>{i.status}</StatusTag>,
-                  },
-                ]}
-              />
+              <DuePayment money={m} currency={e.currency} />
               <h3 className="mt-5 mb-2 text-sm font-semibold">Payment history</h3>
               <StackTable
                 caption="Payments"

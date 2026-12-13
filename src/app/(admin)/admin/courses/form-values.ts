@@ -10,8 +10,6 @@ export interface CourseFormValues {
   kind: "class" | "mock";
   currency: string;
   defaultFee: string;
-  plansAllowed: number[];
-  defaultPlan: number;
   colour: CourseTone;
   hasAssessments: boolean;
   moduleNames: string[];
@@ -25,8 +23,6 @@ export const EMPTY_COURSE: CourseFormValues = {
   kind: "class",
   currency: "LKR",
   defaultFee: "",
-  plansAllowed: [1, 2, 3],
-  defaultPlan: 1,
   colour: "navy",
   hasAssessments: false,
   moduleNames: [],
@@ -39,8 +35,6 @@ export interface BatchCourseInfo {
   grouping: "batch" | "session";
   currency: string;
   defaultFee: string;
-  defaultPlan: number;
-  plansAllowed: number[];
   syllabusCount: number;
 }
 
@@ -54,11 +48,8 @@ export interface BatchValues {
   classStartTime: string;
   classEndTime: string;
   fee: string;
-  defaultPlan: string;
   whatsappGroupUrl: string;
-  firstDueDate: string;
-  secondDueDate: string;
-  finalDueDate: string;
+  feeDueDate: string;
 }
 
 export function newBatchValues(course: BatchCourseInfo): BatchValues {
@@ -72,10 +63,7 @@ export function newBatchValues(course: BatchCourseInfo): BatchValues {
     classStartTime: "",
     classEndTime: "",
     fee: course.defaultFee,
-    defaultPlan: String(course.defaultPlan),
     whatsappGroupUrl: "",
-    firstDueDate: "",
-    secondDueDate: "",
-    finalDueDate: "",
+    feeDueDate: "",
   };
 }

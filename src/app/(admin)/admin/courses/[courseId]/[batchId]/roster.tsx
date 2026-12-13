@@ -8,11 +8,10 @@ import {
   type StackColumn,
 } from "@/components/kit";
 import { formatAmount, toCents } from "@/lib/money";
-import { paymentSlots } from "@/server/payments-math";
 import { paymentReminderText } from "@/server/reminder-text";
 import { batchStudents, type BatchStudentRow } from "@/server/services/students";
 import { mocksOfEnrolments } from "@/server/services/mocks";
-import { formatDate } from "@/lib/dates";
+import { formatDate, formatDay } from "@/lib/dates";
 import { MOCK_STATUS_LABEL } from "@/lib/mocks";
 import type { getBatch } from "@/server/services/batches";
 import { RosterToolbar, type RosterCourseInfo } from "./roster-toolbar";
@@ -24,8 +23,8 @@ function reminderText(r: BatchStudentRow, course: string, batch: string) {
 }
 
 /**
- * FR-4.1 (batches) and FR-10.2 (sessions): everyone enrolled, with fees,
- * payments per instalment and a totals row. Totals are in the course currency.
+ * FR-4.1 (batches) and FR-10.2 (sessions): everyone enrolled, with fee, paid,
+ * balance due (with its due date and status) and a totals row. Totals are in the course currency.
  */
 export async function Roster({ batch }: { batch: LoadedBatch }) {
   const { course } = batch;
@@ -43,12 +42,10 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
     mock,
     currency: cur,
     fee: (batch.fee ?? course.defaultFee).toString(),
-    defaultPlan: batch.defaultPlan ?? course.defaultPlan,
-    plansAllowed: course.plansAllowed,
     mockPrices: (course.mockPrices ?? {}) as Record<string, string>,
   };
 
-  const instalmentCols: StackColumn<BatchStudentRow>[] = mock
+  const mockCols: StackColumn<BatchStudentRow>[] = mock
     ? [
         {
           key: "package",
@@ -78,21 +75,7 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
           },
         })),
       ]
-    : [1, 2, 3].map((n) => ({
-        key: `i${n}`,
-        header: n === 1 ? "1st payment" : n === 2 ? "2nd payment" : "Final payment",
-        align: "right" as const,
-        cell: (r: BatchStudentRow) => {
-          const i = paymentSlots(r.instalments)[n - 1];
-          if (!i) return <span className="text-muted">—</span>;
-          return (
-            <span className="inline-flex flex-col items-end gap-1">
-              <span>{formatAmount(i.amount)}</span>
-              <StatusTag>{i.status}</StatusTag>
-            </span>
-          );
-        },
-      }));
+    : [];
 
   const columns: StackColumn<BatchStudentRow>[] = [
     {
@@ -166,10 +149,23 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
         </span>
       ),
     },
-    ...instalmentCols,
+    {
+      key: "due",
+      header: "Due by",
+      cell: (r) => (
+        <span className="inline-flex flex-col gap-1 tab:items-start">
+          {toCents(r.balance) > 0n && (
+            <span>
+              {r.dueDate ? formatDay(r.dueDate) : <span className="text-muted">Not set</span>}
+            </span>
+          )}
+          <StatusTag>{r.status}</StatusTag>
+        </span>
+      ),
+    },
+    ...mockCols,
   ];
 
-  const [p1, p2, p3] = totals.bySlot;
   return (
     <>
       <PageHeader
@@ -190,13 +186,6 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
                 fee: formatAmount(totals.net),
                 paid: formatAmount(totals.paid),
                 balance: formatAmount(totals.balance),
-                ...(mock
-                  ? {}
-                  : {
-                      i1: `${formatAmount(p1!)} paid`,
-                      i2: `${formatAmount(p2!)} paid`,
-                      i3: `${formatAmount(p3!)} paid`,
-                    }),
               }
             : undefined
         }

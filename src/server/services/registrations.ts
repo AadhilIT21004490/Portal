@@ -104,8 +104,6 @@ export async function submitRegistration(input: {
   }
   const a = answers as RegistrationAnswers;
   if (Object.keys(fieldErrors).length === 0) {
-    if (!batch.course.plansAllowed.includes(a.plan))
-      fieldErrors.plan = "Choose one of the payment plans offered";
     if (kind === "mock" && !a.mockPackage) fieldErrors.mockPackage = "Choose how many mocks";
   }
   if (Object.keys(fieldErrors).length) return { ok: false as const, fieldErrors };
@@ -271,7 +269,6 @@ const money = (label: string) =>
 /** What ACL confirms when approving: the enrolment terms and the first payment (FR-12.2). */
 export const approveSchema = z
   .object({
-    plan: z.coerce.number().int().min(1).max(3),
     fee: money("course fee"),
     discountAmount: z.preprocess((v) => (v === "" ? "0" : v), money("discount")),
     discountNote: z.preprocess(
@@ -351,7 +348,6 @@ export async function approveRegistration(
         fee: input.fee,
         discountAmount: input.discountAmount,
         discountNote: input.discountNote ?? null,
-        plan: isMock ? 1 : input.plan,
         mockPackage: isMock ? (input.mockPackage ?? null) : null,
       },
       firstPayment: {

@@ -5,7 +5,7 @@ import { toCents, type MoneyInput } from "@/lib/money";
  * Components draw these statuses; they never compute them.
  */
 
-export type InstalmentStatus = "Paid" | "Part paid" | "Due" | "Overdue";
+export type FeeStatus = "Paid" | "Part paid" | "Due" | "Overdue";
 
 /** Today's calendar date in Sri Lanka, as UTC midnight (comparable with DATE columns). */
 export function colomboToday(now = new Date()): Date {
@@ -19,13 +19,14 @@ export function colomboToday(now = new Date()): Date {
 }
 
 /**
- * FR-7.1, FR-7.5: Paid when fully covered; Overdue when not fully paid and the
- * due date has passed; otherwise Part paid when something is paid, else Due.
+ * FR-7.1, FR-7.5: an enrolment's course fee is Paid when fully covered;
+ * Overdue when not fully paid and the due date has passed; otherwise Part paid
+ * when something is paid, else Due.
  */
-export function instalmentStatus(
+export function feeStatus(
   i: { amount: MoneyInput; paid: MoneyInput; dueDate: Date | null },
   today: Date = colomboToday(),
-): InstalmentStatus {
+): FeeStatus {
   const amount = toCents(i.amount);
   const paid = toCents(i.paid);
   if (paid >= amount) return "Paid";
@@ -41,9 +42,9 @@ export function daysUntil(date: Date, today: Date = colomboToday()): number {
 }
 
 /**
- * FR-17.2: which nightly reminder an instalment needs, if any. "due_soon" in
+ * FR-17.2: which nightly reminder a course fee needs, if any. "due_soon" in
  * the 3 days before its due date, "overdue" once it has passed; each is sent
- * once (the sent-at stamps). Paid instalments and those with no due date get none.
+ * once (the sent-at stamps). Paid fees and those with no due date get none.
  */
 export function reminderFor(
   i: {

@@ -15,7 +15,7 @@ import { TextareaField } from "@/components/ui/textarea-field";
 import { cn } from "@/lib/cn";
 import { PAYMENT_CURRENCIES } from "@/lib/currency";
 import { formatAmount } from "@/lib/money";
-import { MOCK_PACKAGES, MODULE_COUNT, PLAN_LABELS } from "@/lib/courses";
+import { MOCK_PACKAGES, MODULE_COUNT } from "@/lib/courses";
 import type { IdResult } from "./actions";
 import type { CourseFormValues } from "./form-values";
 
@@ -179,38 +179,15 @@ export function CourseForm({
             ))}
           </div>
         ) : (
-          <>
-            <Field
-              label="Default course fee"
-              name="defaultFee"
-              inputMode="decimal"
-              defaultValue={fee(initial.defaultFee)}
-              hint="New batches start with this fee; each batch can change it."
-              className="max-w-60"
-              error={fe("defaultFee")}
-            />
-            <fieldset className="grid gap-2">
-              <legend className="mb-1 text-sm font-medium">Payment plans allowed</legend>
-              {[1, 2, 3].map((n) => (
-                <Checkbox
-                  key={n}
-                  name="plansAllowed"
-                  value={n}
-                  defaultChecked={initial.plansAllowed.includes(n)}
-                  label={PLAN_LABELS[n]}
-                />
-              ))}
-              {fe("plansAllowed") && <p className="text-xs text-danger">{fe("plansAllowed")}</p>}
-            </fieldset>
-            <SelectField
-              label="Default plan"
-              name="defaultPlan"
-              defaultValue={String(initial.defaultPlan)}
-              options={[1, 2, 3].map((n) => ({ value: String(n), label: PLAN_LABELS[n]! }))}
-              className="max-w-80"
-              error={fe("defaultPlan")}
-            />
-          </>
+          <Field
+            label="Default course fee"
+            name="defaultFee"
+            inputMode="decimal"
+            defaultValue={fee(initial.defaultFee)}
+            hint="New batches start with this fee; each batch can change it. Students pay any amount towards it."
+            className="max-w-60"
+            error={fe("defaultFee")}
+          />
         )}
       </Card>
 

@@ -4,13 +4,7 @@ import { issueAuthToken } from "@/server/auth/tokens";
 import { type Db, isUniqueViolation, prisma, TX_OPTIONS } from "@/server/db";
 import { sendTemplate } from "@/server/email/send";
 import { env } from "@/server/env";
-import {
-  appliedAmount,
-  defaultDueDates,
-  multiplyByRate,
-  netFee,
-  splitInstalments,
-} from "@/server/payments-math";
+import { appliedAmount, feeInstalment, multiplyByRate, netFee } from "@/server/payments-math";
 import { currentRates } from "@/server/services/exchange-rates";
 import { notify } from "@/server/services/notifications";
 
@@ -46,7 +40,6 @@ export interface EnrolmentTerms {
   fee: string;
   discountAmount: string;
   discountNote: string | null;
-  plan: number;
   mockPackage: number | null;
 }
 
@@ -64,11 +57,9 @@ export interface FirstPayment {
 type BatchWithCourse = {
   id: string;
   code: string;
-  /** O-5 defaults; absent means none set. */
-  firstDueDate?: Date | null;
-  secondDueDate?: Date | null;
-  finalDueDate?: Date | null;
-  course: { id: string; name: string; currency: string; plansAllowed: number[]; type: string };
+  /** O-5 default; absent means none set. */
+  feeDueDate?: Date | null;
+  course: { id: string; name: string; currency: string; type: string };
 };
 
 function studentData(d: PersonalDetails) {
@@ -120,8 +111,6 @@ async function createEnrolment(
   terms: EnrolmentTerms,
   registrationId: string | null,
 ) {
-  if (!batch.course.plansAllowed.includes(terms.plan))
-    throw new EnrolError("That payment plan is not allowed for this course");
   const already = await tx.enrolment.findFirst({
     where: { studentId, batchId: batch.id, archivedAt: null },
   });
@@ -133,23 +122,15 @@ async function createEnrolment(
       batchId: batch.id,
       fee: terms.fee,
       currency: batch.course.currency,
-      plan: terms.plan,
       discountAmount: terms.discountAmount,
       discountNote: terms.discountNote,
       mockPackage: terms.mockPackage,
       registrationId,
     },
   });
-  const dues = defaultDueDates(terms.plan, {
-    first: batch.firstDueDate ?? null,
-    second: batch.secondDueDate ?? null,
-    final: batch.finalDueDate ?? null,
+  await tx.instalment.create({
+    data: { enrolmentId: enrolment.id, ...feeInstalment(net), dueDate: batch.feeDueDate ?? null },
   });
-  for (const [idx, i] of splitInstalments(net, terms.plan).entries()) {
-    await tx.instalment.create({
-      data: { enrolmentId: enrolment.id, ...i, dueDate: dues[idx] ?? null },
-    });
-  }
   return enrolment;
 }
 
@@ -180,7 +161,6 @@ async function recordConfirmedPayment(
   return tx.payment.create({
     data: {
       enrolmentId: enrolment.id,
-      instalmentNo: 1,
       amount: p.amount,
       currency: p.currency,
       rateToLkr: rate,
@@ -206,7 +186,7 @@ async function recordConfirmedPayment(
 
 /**
  * Enrol a student in a batch: account (or the existing one), enrolment,
- * instalments and, from a registration, the confirmed first payment. Then
+ * its course fee and, from a registration, the confirmed first payment. Then
  * email their access (FR-1.2, O-6: a set-password link, never a password).
  */
 export async function enrolStudent(

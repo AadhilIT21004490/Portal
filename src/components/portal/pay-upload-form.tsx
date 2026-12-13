@@ -13,37 +13,29 @@ import { PAYMENT_CURRENCIES } from "@/lib/currency";
 import { formatBytes } from "@/lib/files";
 import { PAYMENT_METHODS } from "@/lib/registration";
 
-export interface PayableInstalment {
-  number: number;
-  label: string;
-  /** Still to pay on it, as a plain amount ("45000.00"). */
-  remaining: string;
-}
-
 /**
- * FR-15.4: pick the payment, enter the details and attach the receipt (PDF or
- * image, up to 10 MB each). Receipts upload under a random draft key first
+ * FR-15.4: enter any amount paid towards the course fee, the details, and
+ * attach the receipt (PDF or image, up to 10 MB each). Receipts upload under a random draft key first
  * and move onto the payment when it is sent.
  */
 export function PayUploadForm({
   enrolmentId,
   currency,
-  instalments,
+  balanceText,
   today,
 }: {
   enrolmentId: string;
   currency: string;
-  instalments: PayableInstalment[];
+  /** The balance due, formatted ("LKR 45,000.00"); null when nothing is due. */
+  balanceText: string | null;
   today: string;
 }) {
   const router = useRouter();
   const [draftKey] = React.useState(() => crypto.randomUUID());
   const [receipts, setReceipts] = React.useState<UploadedFile[]>([]);
-  const [instalment, setInstalment] = React.useState(String(instalments[0]?.number ?? ""));
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
-  const chosen = instalments.find((i) => String(i.number) === instalment);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -71,25 +63,13 @@ export function PayUploadForm({
   return (
     <form onSubmit={onSubmit} className="grid gap-4" noValidate>
       {error && <FormMessage tone="error">{error}</FormMessage>}
-      <SelectField
-        label="Which payment"
-        name="instalmentNo"
-        value={instalment}
-        onChange={(e) => setInstalment(e.target.value)}
-        options={[
-          ...instalments.map((i) => ({ value: String(i.number), label: i.label })),
-          { value: "", label: "Other / not sure" },
-        ]}
-        error={fieldErrors.instalmentNo}
-      />
       <div className="grid grid-cols-[1fr_7rem] gap-3">
         <Field
-          key={instalment}
           label="Amount paid"
           name="amount"
           inputMode="decimal"
-          defaultValue={chosen && chosen.remaining !== "0.00" ? chosen.remaining : ""}
           required
+          hint={balanceText ? `Any amount. Balance due: ${balanceText}` : "Any amount"}
           error={fieldErrors.amount}
         />
         <SelectField

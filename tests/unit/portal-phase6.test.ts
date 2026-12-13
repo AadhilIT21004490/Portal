@@ -44,7 +44,6 @@ describe("who reads which file (NFR-1.3, FR-15.2, FR-15.6)", () => {
 
 describe("Pay & upload form (FR-15.4)", () => {
   const ok = {
-    instalmentNo: "2",
     amount: "45,000",
     currency: "LKR",
     paidOn: "2026-12-01",
@@ -54,15 +53,14 @@ describe("Pay & upload form (FR-15.4)", () => {
   it("reads a payment with no rate (ACL sets it on confirming)", () => {
     const r = studentPaymentSchema.parse(ok);
     expect(r).toMatchObject({
-      instalmentNo: 2,
       amount: "45000.00",
       currency: "LKR",
       method: "Bank transfer",
     });
     expect("rateToLkr" in r).toBe(false);
   });
-  it("allows 'Other / not sure' as no instalment", () => {
-    expect(studentPaymentSchema.parse({ ...ok, instalmentNo: "" }).instalmentNo).toBeUndefined();
+  it("ignores an instalment sent by an old form: students pay any amount", () => {
+    expect("instalmentNo" in studentPaymentSchema.parse({ ...ok, instalmentNo: "2" })).toBe(false);
   });
   it("refuses a missing draft key, a future date, zero or an unknown currency", () => {
     expect(studentPaymentSchema.safeParse({ ...ok, draftKey: "x" }).success).toBe(false);

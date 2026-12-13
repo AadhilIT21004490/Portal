@@ -69,7 +69,6 @@ async function seedCourses(db: Db) {
           code: b.code,
           status: b.status,
           fee: isBatch ? c.defaultFee : null,
-          defaultPlan: isBatch ? c.defaultPlan : null,
         },
       });
       await audit(db, "Batch", batch.id, { course: c.code, code: b.code, status: b.status });

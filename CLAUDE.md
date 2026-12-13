@@ -57,7 +57,7 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 
 - Public registration lives under `/register` (`slugify(course.code)/slugify(batch.code)`; sessions at `/register/mock-interview/[session]`). `submitRegistrationAction` is the one public Server Action: Turnstile, rate limit and the open-batch check stand in for `requireAdmin()`.
 - Applicant uploads use a browser-made `draftKey` as `files.owner_id` (`owner: "draft"` rules, `/api/register/uploads/*`); submit moves them to the registration id.
-- `enrolStudent()` (`src/server/services/enrolments.ts`) is the only way to create an enrolment: it finds or creates the student, splits instalments, records an optional confirmed first payment and emails access. Approve and "Add student" both use it.
+- `enrolStudent()` (`src/server/services/enrolments.ts`) is the only way to create an enrolment: it finds or creates the student, creates the one "Course fee" instalment row, records an optional confirmed first payment and emails access. Approve and "Add student" both use it.
 - Payment maths is in `src/server/payments-math.ts` (cents as bigint); instalment status in `src/server/status.ts`. `payments.applied_amount` is the amount in the enrolment currency; a trigger locks the rate and amounts of confirmed payments.
 - Interactive transactions pass `TX_OPTIONS` (`src/server/db.ts`): audited writes plus a remote pooler outrun Prisma's 5 s default.
 - Exports go through `src/server/exports.ts` (formula-injection guard) and are audited.
@@ -69,9 +69,10 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - `src/server/services/payments.ts` is the one source of money figures: `paidByEnrolment()` (confirmed minus refunds, enrolment currency), `batchMoney()`, `paymentsOverviewLkr()`. Every view (profile, roster, batch, course, dashboard, All payments) reads from it, so totals agree.
 - Pending payments never count as paid. Confirm/reject go through `confirmPayment`/`rejectPayment`, which update only from `pending`.
 - Rates lock on confirm: triggers `payments_lock_rate` and `refunds_lock_rate` refuse changes. The only way round is `overridePaymentRate()`, which sets `acl.rate_override` inside its transaction and writes a "rate_override" audit entry with the reason (FR-7.8, NFR-5.2).
-- Batches carry default due dates; instalments follow them until edited per student (`updateDueDates`).
+- No payment plans (D-7): students pay any amount; the balance due is net fee minus paid. Each enrolment has one live `instalments` row ("Course fee", the net fee) that carries the due date and reminder stamps; `updateFee()` keeps its amount in step. Show it with `<DuePayment>` (`src/components/kit/due-payment.tsx`); `enrolmentMoney()` returns `balance`, `dueDate` and `status` (`feeStatus()` in `status.ts`).
+- Batches carry a default `feeDueDate`; enrolments follow it until edited per student (`updateDueDate`).
 - Nightly reminders: `/api/cron/reminders` (Vercel cron, Bearer `CRON_SECRET`) runs `runPaymentReminders()`; each instalment is stamped before its email so it is never sent twice.
-- Due-soon/overdue rules are `reminderFor()` and `instalmentStatus()` in `src/server/status.ts`.
+- Due-soon/overdue rules are `reminderFor()` and `feeStatus()` in `src/server/status.ts`.
 
 ## Classes and notices (Phase 5)
 

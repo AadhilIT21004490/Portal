@@ -54,7 +54,7 @@ export default async function AdminDashboard() {
     },
     overdue && {
       href: "/admin/payments",
-      text: `${plural(overdue, "student")} with an overdue instalment`,
+      text: `${plural(overdue, "student")} with an overdue balance`,
       tone: "bg-danger-50 text-danger hover:bg-danger-50/70",
     },
     // FR-2.4: mock reports overdue or pending, and assessment work to mark.

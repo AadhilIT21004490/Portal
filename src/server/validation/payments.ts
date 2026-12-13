@@ -89,7 +89,6 @@ function withRate<T extends { currency: string; rateToLkr?: string }>(v: T, ctx:
 /** FR-7.2: a payment ACL records. Confirmed on save, rate locked (FR-7.3). */
 export const paymentFormSchema = z
   .object({
-    instalmentNo: z.preprocess(blank, z.coerce.number().int().min(1).max(3).optional()),
     amount: positiveMoney("amount paid"),
     currency,
     rateToLkr: z.preprocess(blank, rateText.optional()),
@@ -108,7 +107,6 @@ export type PaymentFormInput = z.output<typeof paymentFormSchema>;
  * names the receipts the student attached before submitting.
  */
 export const studentPaymentSchema = z.object({
-  instalmentNo: z.preprocess(blank, z.coerce.number().int().min(1).max(3).optional()),
   amount: positiveMoney("amount you paid"),
   currency,
   paidOn: pastDate("payment date"),
@@ -153,7 +151,6 @@ export const rateOverrideSchema = z.object({
 
 /** Details that never touch money; editable on any payment. */
 export const paymentDetailsSchema = z.object({
-  instalmentNo: z.preprocess(blank, z.coerce.number().int().min(1).max(3).optional()),
   paidOn: pastDate("payment date"),
   method: optionalText(60),
   bankName: optionalText(80),
@@ -164,13 +161,12 @@ export const archivePaymentSchema = z.object({
   reason: z.string({ error: "Give the reason" }).trim().min(5, "Give the reason").max(500),
 });
 
-/** FR-7.1, FR-7.4: change an enrolment's fee, discount and plan; instalments are re-split. */
-export const feePlanSchema = z
+/** FR-7.1, FR-7.4: change an enrolment's fee and discount. */
+export const feeSchema = z
   .object({
     fee: positiveMoney("course fee"),
     discountAmount: moneyOrZero("discount"),
     discountNote: optionalText(200),
-    plan: z.coerce.number().int().min(1).max(3),
   })
   .superRefine((v, ctx) => {
     if (toCents(v.discountAmount) > toCents(v.fee))
@@ -181,15 +177,7 @@ export const feePlanSchema = z
       });
   });
 
-/** O-5: per-student due dates, one per instalment ("due1".."due3"). */
-export const dueDatesSchema = z.object({
-  due1: optionalDate("due date"),
-  due2: optionalDate("due date"),
-  due3: optionalDate("due date"),
+/** O-5: one student's fee due date (blank clears). */
+export const dueDateSchema = z.object({
+  dueDate: optionalDate("due date"),
 });
-
-/** Batch defaults (O-5): must run in order. Used by the batch form. */
-export function dueDatesInOrder(dates: (Date | null)[]): boolean {
-  const set = dates.filter((d): d is Date => !!d);
-  return set.every((d, i) => i === 0 || set[i - 1]!.getTime() <= d.getTime());
-}

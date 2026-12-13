@@ -50,7 +50,7 @@ each release (see section 6).
     only inside the erasure; rows are never removed);
   - closes their sign-in and withdraws active enrolments.
 
-  Fees, instalments, payments, refunds and **payment receipts are kept** for tax records,
+  Fees, balances due, payments, refunds and **payment receipts are kept** for tax records,
   without the name, so Finance totals do not change. Emails already sent (Resend logs) and
   backups age out on their own schedule (backups after 30 days).
 

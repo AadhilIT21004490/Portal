@@ -45,7 +45,6 @@ const money = (label: string) =>
 
 const termsSchema = z
   .object({
-    plan: z.coerce.number().int().min(1).max(3),
     mockPackage: z.preprocess(
       (v) => (v === "" || v === undefined ? undefined : v),
       z.coerce.number().int().min(1).max(3).optional(),
@@ -92,7 +91,6 @@ export async function addStudentAction(
           fee: terms.data.fee,
           discountAmount: terms.data.discountAmount,
           discountNote: terms.data.discountNote ?? null,
-          plan: isMock ? 1 : terms.data.plan,
           mockPackage: isMock ? (terms.data.mockPackage ?? null) : null,
         },
       }),

@@ -7,7 +7,6 @@ import { ConfirmDialog, FormDialog, toast } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
-import { PLAN_LABELS } from "@/lib/courses";
 import { formatAmount, formatMoney } from "@/lib/money";
 import { addStudentAction, sendBalanceRemindersAction } from "@/app/(admin)/admin/students/actions";
 import { StudentFields } from "@/app/(admin)/admin/students/student-fields";
@@ -20,8 +19,6 @@ export interface RosterCourseInfo {
   mock: boolean;
   currency: string;
   fee: string;
-  defaultPlan: number;
-  plansAllowed: number[];
   mockPrices: Record<string, string>;
 }
 
@@ -52,7 +49,7 @@ export function RosterToolbar({ info, hasRows }: { info: RosterCourseInfo; hasRo
       >
         <StudentFields values={EMPTY_STUDENT} mock={info.mock} />
         <div className="grid gap-4 border-t border-line pt-4 tab:grid-cols-2">
-          {info.mock ? (
+          {info.mock && (
             <SelectField
               label="Mock package"
               name="mockPackage"
@@ -66,15 +63,7 @@ export function RosterToolbar({ info, hasRows }: { info: RosterCourseInfo; hasRo
                 label: `${n} mock${n === "1" ? "" : "s"}${info.mockPrices[n] ? ` · ${formatMoney(info.mockPrices[n], info.currency)}` : ""}`,
               }))}
             />
-          ) : (
-            <SelectField
-              label="Payment plan"
-              name="plan"
-              defaultValue={String(info.defaultPlan)}
-              options={info.plansAllowed.map((n) => ({ value: String(n), label: PLAN_LABELS[n]! }))}
-            />
           )}
-          {info.mock && <input type="hidden" name="plan" value="1" />}
           <Field
             label={`Fee (${info.currency})`}
             name="fee"

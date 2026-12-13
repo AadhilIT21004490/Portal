@@ -6,13 +6,7 @@ import { FormDialog, toast } from "@/components/kit";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
-import {
-  BATCH_STATUS_LABELS,
-  BATCH_STATUSES,
-  groupWord,
-  PLAN_LABELS,
-  WEEKDAYS,
-} from "@/lib/courses";
+import { BATCH_STATUS_LABELS, BATCH_STATUSES, groupWord, WEEKDAYS } from "@/lib/courses";
 import { formatAmount } from "@/lib/money";
 import type { ActionResult } from "@/lib/action-result";
 import type { BatchCourseInfo, BatchValues } from "./form-values";
@@ -123,61 +117,25 @@ export function BatchDialog({
               }
             />
           </div>
-          <div className="grid gap-4 tab:grid-cols-2">
-            <Field
-              label={`Course fee (${course.currency})`}
-              name="fee"
-              inputMode="decimal"
-              defaultValue={values.fee ? formatAmount(values.fee) : ""}
-              hint="New enrolments start with this fee"
-            />
-            <SelectField
-              label="Default payment plan"
-              name="defaultPlan"
-              defaultValue={values.defaultPlan}
-              options={course.plansAllowed.map((n) => ({
-                value: String(n),
-                label: PLAN_LABELS[n]!,
-              }))}
-            />
-          </div>
+          <Field
+            label={`Course fee (${course.currency})`}
+            name="fee"
+            inputMode="decimal"
+            defaultValue={values.fee ? formatAmount(values.fee) : ""}
+            hint="New enrolments start with this fee. Students pay any amount towards it."
+          />
         </>
       )}
 
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">
-          {isBatch ? "Payment due dates" : "Payment due date"}
-        </legend>
-        <p className="text-xs text-muted">
-          New students get these dates. Changing them moves students still on the old dates; dates
-          you set for one student stay.
-        </p>
-        <div className={isBatch ? "grid gap-4 tab:grid-cols-3" : "grid gap-4 tab:grid-cols-2"}>
-          <Field
-            label={isBatch ? "1st payment" : "Due"}
-            name="firstDueDate"
-            type="date"
-            defaultValue={values.firstDueDate}
-          />
-          {isBatch && (
-            <>
-              <Field
-                label="2nd payment"
-                name="secondDueDate"
-                type="date"
-                defaultValue={values.secondDueDate}
-                hint="3-payment plan only"
-              />
-              <Field
-                label="Final payment"
-                name="finalDueDate"
-                type="date"
-                defaultValue={values.finalDueDate}
-              />
-            </>
-          )}
-        </div>
-      </fieldset>
+      <div className="grid gap-4 tab:grid-cols-2">
+        <Field
+          label="Fee due by (optional)"
+          name="feeDueDate"
+          type="date"
+          defaultValue={values.feeDueDate}
+          hint="Any balance left after this date shows as Overdue. Changing it moves students still on the old date; dates set for one student stay."
+        />
+      </div>
 
       <Field
         label="WhatsApp group link (optional)"

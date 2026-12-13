@@ -10,18 +10,13 @@ import {
   PAYMENT_PAGE_SIZE,
   sumBatchMoney,
 } from "@/server/services/payments";
-import { batchStudents, type BatchStudentRow } from "@/server/services/students";
+import { batchStudents } from "@/server/services/students";
 import { RecordPaymentDialog } from "../../../../payments/payment-dialogs";
 import { PaymentsTable } from "../../../../payments/payments-table";
 import { enrolmentRef, ratesMap, todayInput } from "../../../../payments/refs";
 import { loadBatch } from "../../../load";
 
 export const metadata = { title: "Payments" };
-
-/** The next instalment that is not fully paid, for the "By student" list. */
-function nextDue(r: BatchStudentRow) {
-  return r.instalments.find((i) => i.status !== "Paid");
-}
 
 /** Batch or session payments (FR-7.1 to FR-7.7, FR-10.6). */
 export default async function BatchPaymentsPage({
@@ -131,21 +126,16 @@ export default async function BatchPaymentsPage({
               ),
             },
             {
-              key: "next",
-              header: "Next due",
-              cell: (r) => {
-                const i = nextDue(r);
-                if (!i) return <StatusTag>Paid</StatusTag>;
-                return (
-                  <span className="inline-flex items-center gap-2">
-                    <span className="text-sm">
-                      {i.label}
-                      {i.dueDate ? ` · ${formatDay(i.dueDate)}` : ""}
-                    </span>
-                    <StatusTag>{i.status}</StatusTag>
-                  </span>
-                );
-              },
+              key: "due",
+              header: "Due by",
+              cell: (r) => (
+                <span className="inline-flex items-center gap-2">
+                  {toCents(r.balance) > 0n && (
+                    <span className="text-sm">{r.dueDate ? formatDay(r.dueDate) : "Not set"}</span>
+                  )}
+                  <StatusTag>{r.status}</StatusTag>
+                </span>
+              ),
             },
             {
               key: "record",
@@ -154,7 +144,11 @@ export default async function BatchPaymentsPage({
               cell: (r) => (
                 <RecordPaymentDialog
                   enrolment={enrolmentRef(
-                    { id: r.enrolmentId, currency: r.currency, instalments: r.instalments },
+                    {
+                      id: r.enrolmentId,
+                      currency: r.currency,
+                      instalments: [{ dueDate: r.dueDate }],
+                    },
                     `${r.name} · ${course.code} ${batch.code}`,
                   )}
                   rates={rates}

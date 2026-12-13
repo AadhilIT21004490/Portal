@@ -79,7 +79,7 @@ export default async function SchedulePage({
               </div>
               {c.mockPackage === 0 ? (
                 <p className="text-sm text-muted">
-                  No package set. Set it in the candidate&rsquo;s fee and plan.
+                  No package set. Set it on the candidate&rsquo;s profile.
                 </p>
               ) : (
                 <div className="grid gap-4 lg:grid-cols-3">

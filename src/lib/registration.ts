@@ -196,7 +196,6 @@ const paymentDate = z.string({ error: "Enter the payment date" }).transform((v, 
 });
 
 export const step4Schema = z.object({
-  plan: z.coerce.number({ error: "Choose a payment plan" }).int().min(1).max(3),
   mockPackage: z.preprocess(
     (v) => (v === "" || v === undefined ? undefined : v),
     z.coerce.number().int().min(1).max(3).optional(),

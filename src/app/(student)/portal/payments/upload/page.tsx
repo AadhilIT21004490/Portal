@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { PayUploadForm } from "@/components/portal/pay-upload-form";
 import { toDateInputValue } from "@/lib/dates";
-import { formatMoney, fromCents, toCents } from "@/lib/money";
+import { formatMoney, toCents } from "@/lib/money";
 import { colomboToday } from "@/server/status";
 import { loadMyPortal } from "../../load";
 
@@ -21,7 +21,7 @@ export default async function PayUploadPage({
   const { enrolment } = await searchParams;
   const e = data.enrolments.find((x) => x.id === enrolment && x.status === "active");
   if (!e) notFound();
-  const unpaid = e.money.instalments.filter((i) => i.status !== "Paid");
+  const balance = toCents(e.money.balance) > 0n ? formatMoney(e.money.balance, e.currency) : null;
   return (
     <>
       <Link
@@ -32,20 +32,14 @@ export default async function PayUploadPage({
       </Link>
       <PageHeader
         title="Pay & upload"
-        description={`${e.course.name} · ${e.batch.code}. Outstanding: ${formatMoney(e.money.balance, e.currency)}`}
+        description={`${e.course.name} · ${e.batch.code}. Balance due: ${balance ?? formatMoney("0", e.currency)}`}
       />
       <Card className="max-w-xl">
         <PayUploadForm
           enrolmentId={e.id}
           currency={e.currency}
           today={toDateInputValue(colomboToday())}
-          instalments={(unpaid.length ? unpaid : e.money.instalments).map((i) => ({
-            number: i.number,
-            label: i.label,
-            remaining: fromCents(
-              toCents(i.amount) > toCents(i.paid) ? toCents(i.amount) - toCents(i.paid) : 0n,
-            ),
-          }))}
+          balanceText={balance}
         />
       </Card>
     </>

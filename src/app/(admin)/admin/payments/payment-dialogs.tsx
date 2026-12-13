@@ -23,7 +23,6 @@ import { Field } from "@/components/ui/field";
 import { SelectField } from "@/components/ui/select-field";
 import { TextareaField } from "@/components/ui/textarea-field";
 import type { ActionResult } from "@/lib/action-result";
-import { PLAN_LABELS } from "@/lib/courses";
 import { PAYMENT_CURRENCIES } from "@/lib/currency";
 import { formatAmount } from "@/lib/money";
 import { PAYMENT_METHODS } from "@/lib/registration";
@@ -34,8 +33,8 @@ import {
   recordPaymentAction,
   recordRefundAction,
   rejectPaymentAction,
-  updateDueDatesAction,
-  updateFeePlanAction,
+  updateDueDateAction,
+  updateFeeAction,
   updatePaymentDetailsAction,
 } from "./actions";
 
@@ -45,7 +44,8 @@ export interface EnrolmentRef {
   /** "Nimal Perera · QSP B12" */
   label: string;
   currency: string;
-  instalments: { number: number; label: string; dueDate: string }[];
+  /** Course fee due date, as a date input value ("" when none). */
+  dueDate: string;
 }
 
 export interface PaymentRef {
@@ -54,7 +54,6 @@ export interface PaymentRef {
   amount: string;
   currency: string;
   rateToLkr: string;
-  instalmentNo: number | null;
   paidOn: string;
   method: string;
   bankName: string;
@@ -118,27 +117,6 @@ export function MoneyFields({
   );
 }
 
-function InstalmentSelect({
-  enrolment,
-  defaultValue,
-}: {
-  enrolment: EnrolmentRef;
-  defaultValue?: string;
-}) {
-  return (
-    <SelectField
-      label="Towards"
-      name="instalmentNo"
-      defaultValue={defaultValue ?? ""}
-      options={[
-        { value: "", label: "The fee (fills instalments in order)" },
-        ...enrolment.instalments.map((i) => ({ value: String(i.number), label: i.label })),
-      ]}
-      hint="Payments always fill the earliest unpaid instalment first"
-    />
-  );
-}
-
 /** FR-7.2: record a payment, then attach its receipts. */
 export function RecordPaymentDialog({
   enrolment,
@@ -176,7 +154,6 @@ export function RecordPaymentDialog({
           if (r.paymentId) setPaymentId(r.paymentId);
         }}
       >
-        <InstalmentSelect enrolment={enrolment} />
         <MoneyFields rates={rates} defaultCurrency={enrolment.currency} amountLabel="Amount paid" />
         <div className="grid gap-4 tab:grid-cols-2">
           <Field label="Payment date" name="paidOn" type="date" defaultValue={today} required />
@@ -290,36 +267,26 @@ export function RefundDialog({
   );
 }
 
-/** FR-7.1, FR-7.4: change fee, discount or plan; instalments are re-split. */
-export function FeePlanDialog({
+/** FR-7.4: change fee or discount. Payments already made stay; the balance follows. */
+export function FeeDialog({
   enrolmentId,
   values,
-  plansAllowed,
-  mock,
 }: {
   enrolmentId: string;
-  values: {
-    fee: string;
-    discountAmount: string;
-    discountNote: string;
-    plan: number;
-    currency: string;
-  };
-  plansAllowed: number[];
-  mock: boolean;
+  values: { fee: string; discountAmount: string; discountNote: string; currency: string };
 }) {
   const router = useRouter();
   return (
     <FormDialog
       trigger={
         <Button size="sm" variant="outline">
-          <Pencil /> Fee & plan
+          <Pencil /> Fee & discount
         </Button>
       }
-      title="Fee, discount and plan"
-      description="Instalments are worked out again. Payments already made stay and fill them in order."
+      title="Fee and discount"
+      description="Payments already made stay; the balance due is worked out again."
       onSubmit={async (data) => {
-        check(await updateFeePlanAction(enrolmentId, data));
+        check(await updateFeeAction(enrolmentId, data));
         router.refresh();
       }}
     >
@@ -331,56 +298,38 @@ export function FeePlanDialog({
           defaultValue={formatAmount(values.fee)}
           required
         />
-        {mock ? (
-          <input type="hidden" name="plan" value="1" />
-        ) : (
-          <SelectField
-            label="Payment plan"
-            name="plan"
-            defaultValue={String(values.plan)}
-            options={plansAllowed.map((n) => ({ value: String(n), label: PLAN_LABELS[n]! }))}
-          />
-        )}
         <Field
           label={`Discount (${values.currency})`}
           name="discountAmount"
           inputMode="decimal"
           defaultValue={values.discountAmount === "0.00" ? "" : formatAmount(values.discountAmount)}
         />
-        <Field label="Discount note" name="discountNote" defaultValue={values.discountNote} />
+        <div className="tab:col-span-2">
+          <Field label="Discount note" name="discountNote" defaultValue={values.discountNote} />
+        </div>
       </div>
     </FormDialog>
   );
 }
 
-/** O-5: this student's own due dates. */
-export function DueDatesDialog({ enrolment }: { enrolment: EnrolmentRef }) {
+/** O-5: the date this student's balance is due by. */
+export function DueDateDialog({ enrolment }: { enrolment: EnrolmentRef }) {
   const router = useRouter();
   return (
     <FormDialog
       trigger={
         <Button size="sm" variant="outline">
-          <Pencil /> Due dates
+          <Pencil /> Due date
         </Button>
       }
-      title="Due dates"
-      description="For this student only. Batch defaults no longer change these dates."
+      title="Balance due date"
+      description="For this student only. Changing the batch default no longer moves it."
       onSubmit={async (data) => {
-        check(await updateDueDatesAction(enrolment.id, data));
+        check(await updateDueDateAction(enrolment.id, data));
         router.refresh();
       }}
     >
-      <div className="grid gap-4 tab:grid-cols-3">
-        {enrolment.instalments.map((i) => (
-          <Field
-            key={i.number}
-            label={i.label}
-            name={`due${i.number}`}
-            type="date"
-            defaultValue={i.dueDate}
-          />
-        ))}
-      </div>
+      <Field label="Due by" name="dueDate" type="date" defaultValue={enrolment.dueDate} />
     </FormDialog>
   );
 }
@@ -496,10 +445,6 @@ export function PaymentActions({
           done();
         }}
       >
-        <InstalmentSelect
-          enrolment={enrolment}
-          defaultValue={payment.instalmentNo ? String(payment.instalmentNo) : ""}
-        />
         <div className="grid gap-4 tab:grid-cols-2">
           <Field
             label="Payment date"

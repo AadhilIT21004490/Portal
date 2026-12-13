@@ -18,8 +18,6 @@ export interface LaunchCourse {
   grouping: "batch" | "session";
   type: "standard" | "mock_interview";
   colour: "navy" | "midnight" | "royal" | "coral" | "ember";
-  plansAllowed: number[];
-  defaultPlan: number;
   hasAssessments: boolean;
   moduleNames: string[];
   mockPrices: Record<string, string> | null;
@@ -28,20 +26,11 @@ export interface LaunchCourse {
 
 const classCourse: Pick<
   LaunchCourse,
-  | "currency"
-  | "grouping"
-  | "type"
-  | "plansAllowed"
-  | "defaultPlan"
-  | "hasAssessments"
-  | "moduleNames"
-  | "mockPrices"
+  "currency" | "grouping" | "type" | "hasAssessments" | "moduleNames" | "mockPrices"
 > = {
   currency: "LKR",
   grouping: "batch",
   type: "standard",
-  plansAllowed: [1, 2, 3],
-  defaultPlan: 1,
   hasAssessments: false,
   moduleNames: [],
   mockPrices: null,
@@ -85,8 +74,6 @@ export const LAUNCH_COURSES: LaunchCourse[] = [
     grouping: "session",
     type: "mock_interview",
     colour: "ember",
-    plansAllowed: [1],
-    defaultPlan: 1,
     hasAssessments: false,
     moduleNames: [],
     mockPrices: { "1": "300.00", "2": "550.00", "3": "750.00" },

@@ -1,8 +1,7 @@
 import "server-only";
-import { PLAN_LABELS } from "@/lib/courses";
 import { formatDay } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
-import { splitInstalments, netFee } from "@/server/payments-math";
+import { netFee } from "@/server/payments-math";
 import { getPolicyDocumentId } from "@/server/services/settings";
 import type { RegistrationFormProps } from "./registration-form";
 
@@ -17,8 +16,6 @@ type OpenBatch = {
     type: string;
     currency: string;
     defaultFee: { toString(): string };
-    plansAllowed: number[];
-    defaultPlan: number;
     mockPrices: unknown;
   };
 };
@@ -44,14 +41,7 @@ export async function registrationFormProps(batch: OpenBatch): Promise<Registrat
     batchCode: batch.code,
     batchDates: dates,
     currency: course.currency,
-    plans: course.plansAllowed.map((plan) => ({
-      plan,
-      label: PLAN_LABELS[plan]!,
-      amounts: splitInstalments(netFee(fee), plan).map((i) =>
-        formatMoney(i.amount, course.currency),
-      ),
-    })),
-    defaultPlan: course.defaultPlan,
+    courseFee: formatMoney(netFee(fee), course.currency),
     mockPrices: Object.entries(prices)
       .map(([count, price]) => ({
         count: Number(count),

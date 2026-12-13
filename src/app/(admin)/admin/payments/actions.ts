@@ -12,15 +12,15 @@ import {
   recordPayment,
   recordRefund,
   rejectPayment,
-  updateDueDates,
-  updateFeePlan,
+  updateDueDate,
+  updateFee,
   updatePaymentDetails,
 } from "@/server/services/payments";
 import {
   archivePaymentSchema,
   confirmFormSchema,
-  dueDatesSchema,
-  feePlanSchema,
+  dueDateSchema,
+  feeSchema,
   paymentDetailsSchema,
   paymentFormSchema,
   rateOverrideSchema,
@@ -125,28 +125,21 @@ export async function recordRefundAction(
   );
 }
 
-export async function updateFeePlanAction(
-  enrolmentId: string,
-  form: FormData,
-): Promise<ActionResult> {
+export async function updateFeeAction(enrolmentId: string, form: FormData): Promise<ActionResult> {
   const ctx = await requireAdmin();
   if (!uuid.safeParse(enrolmentId).success) return fail("Enrolment not found");
-  const parsed = feePlanSchema.safeParse(Object.fromEntries(form));
+  const parsed = feeSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail("Check the details", zodFieldErrors(parsed.error.issues));
-  return run(
-    () => updateFeePlan(ctx, enrolmentId, parsed.data),
-    "Fee and plan saved; instalments updated",
-  );
+  return run(() => updateFee(ctx, enrolmentId, parsed.data), "Fee saved");
 }
 
-export async function updateDueDatesAction(
+export async function updateDueDateAction(
   enrolmentId: string,
   form: FormData,
 ): Promise<ActionResult> {
   const ctx = await requireAdmin();
   if (!uuid.safeParse(enrolmentId).success) return fail("Enrolment not found");
-  const parsed = dueDatesSchema.safeParse(Object.fromEntries(form));
+  const parsed = dueDateSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail("Check the details", zodFieldErrors(parsed.error.issues));
-  const d = parsed.data;
-  return run(() => updateDueDates(ctx, enrolmentId, [d.due1, d.due2, d.due3]), "Due dates saved");
+  return run(() => updateDueDate(ctx, enrolmentId, parsed.data.dueDate), "Due date saved");
 }

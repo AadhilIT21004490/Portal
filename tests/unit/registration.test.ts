@@ -30,7 +30,6 @@ describe("registration form validation (FR-16.3 to FR-16.7)", () => {
 
   it("reads the amount paid as money and refuses zero or future payment dates", () => {
     const base = {
-      plan: "2",
       amountPaid: "42,500",
       currency: "LKR",
       paymentDate: "2026-12-01",
