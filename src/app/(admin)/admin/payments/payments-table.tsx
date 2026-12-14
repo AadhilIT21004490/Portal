@@ -2,23 +2,12 @@ import Link from "next/link";
 import { StackTable, StatusTag } from "@/components/kit";
 import { formatDay } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { PAYMENT_SOURCE_LABEL, PAYMENT_STATUS_LABEL } from "@/lib/payments";
 import type { listPayments } from "@/server/services/payments";
 import { PaymentActions, type Rates } from "./payment-dialogs";
 import { enrolmentRef, paymentRef } from "./refs";
 
 type Row = Awaited<ReturnType<typeof listPayments>>["rows"][number];
-
-export const PAYMENT_STATUS_LABEL = {
-  pending: "Awaiting check",
-  confirmed: "Confirmed",
-  rejected: "Rejected",
-} as const;
-
-const SOURCE_LABEL = {
-  admin: "ACL",
-  student: "Student upload",
-  registration: "Registration",
-} as const;
 
 /** Payments across students (FR-7.6, FR-7.7), with the actions for each. */
 export function PaymentsTable({
@@ -82,7 +71,12 @@ export function PaymentsTable({
               <span className="text-muted">not counted</span>
             ),
         },
-        { key: "source", header: "From", hideOnCard: true, cell: (p) => SOURCE_LABEL[p.source] },
+        {
+          key: "source",
+          header: "From",
+          hideOnCard: true,
+          cell: (p) => PAYMENT_SOURCE_LABEL[p.source],
+        },
         {
           key: "status",
           header: "Status",

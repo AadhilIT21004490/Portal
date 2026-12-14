@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { KpiCard, Pager, StackTable, WhatsAppLink } from "@/components/kit";
+import { ExportButton, KpiCard, Pager, StackTable, WhatsAppLink } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatDay } from "@/lib/dates";
 import { formatAmount, formatMoney } from "@/lib/money";
@@ -27,6 +27,7 @@ export default async function RefundsPage({
       <PageHeader
         title="Refunds"
         description="Record a refund from the student's page. Each one is deducted from that student's paid total and from income."
+        actions={<ExportButton table="refunds" query={{ year: year ?? "all" }} />}
       />
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <form method="get" className="flex items-end gap-2" aria-label="Filter refunds">

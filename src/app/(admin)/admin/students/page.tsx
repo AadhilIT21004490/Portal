@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
-import { Pager, StackTable, StatusTag } from "@/components/kit";
+import { ExportButton, Pager, StackTable, StatusTag } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,7 @@ export default async function StudentsPage({
       <PageHeader
         title="Students"
         description={`${total} ${total === 1 ? "student" : "students"}${q || courseId ? " found" : " across all courses"}. Add a student from a batch's Student details page.`}
+        actions={<ExportButton table="students" query={{ q, course: courseId }} />}
       />
       <form method="get" role="search" className="mb-4 flex flex-col gap-2 tab:flex-row">
         <label htmlFor="q" className="sr-only">

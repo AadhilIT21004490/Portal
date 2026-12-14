@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { KpiCard, ScoreProgress, StackTable, StatusTag } from "@/components/kit";
+import { ExportButton, KpiCard, ScoreProgress, StackTable, StatusTag } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card } from "@/components/ui/card";
 import { formatDateTime } from "@/lib/dates";
@@ -113,6 +113,7 @@ export default async function ReportsPage({
       <PageHeader
         title="Interview reports"
         description={`Uploading a report marks it Sent and tells the candidate. Unsent reports are Pending for ${REPORT_DAYS_LABEL} after the mock, then Overdue.`}
+        actions={<ExportButton table="mock-reports" query={{ batch: batch.id }} />}
       />
       <div className="mb-6 grid grid-cols-3 gap-3">
         <KpiCard

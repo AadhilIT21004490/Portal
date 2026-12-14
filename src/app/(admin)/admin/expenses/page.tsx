@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { KpiCard, Pager, StackTable } from "@/components/kit";
+import { ExportButton, KpiCard, Pager, StackTable } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { EXPENSE_CATEGORIES } from "@/lib/finance";
 import { MONTHS, formatDay, toDateInputValue } from "@/lib/dates";
@@ -43,7 +43,12 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title="Expenses"
         description="Each expense is converted to LKR at the rate entered, locked once saved. Totals feed Finance."
-        actions={<AddExpenseButton rates={rates} today={today} courses={courseOptions} />}
+        actions={
+          <>
+            <ExportButton table="expenses" query={{ year, month, category, course }} />
+            <AddExpenseButton rates={rates} today={today} courses={courseOptions} />
+          </>
+        }
       />
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <form method="get" className="flex flex-wrap items-end gap-2" aria-label="Filter expenses">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { StatusTag, type StatusTone } from "@/components/kit";
+import { ExportButton, StatusTag, type StatusTone } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/dates";
 import { requireAdmin } from "@/server/auth/guards";
@@ -64,6 +64,7 @@ export default async function AuditPage({
       <PageHeader
         title="Audit log"
         description={`${total.toLocaleString("en-US")} entries. Kept for at least 2 years.`}
+        actions={<ExportButton table="audit" query={{ entity }} />}
       />
       <form className="mb-4 flex flex-wrap items-end gap-2" method="get">
         <label className="grid gap-1 text-sm">

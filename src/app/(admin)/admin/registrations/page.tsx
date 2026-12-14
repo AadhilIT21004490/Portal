@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Pager, PillTabs, StackTable, StatusTag } from "@/components/kit";
+import { ExportButton, Pager, PillTabs, StackTable, StatusTag } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatDateTime } from "@/lib/dates";
 import { requireAdmin } from "@/server/auth/guards";
@@ -35,6 +35,7 @@ export default async function RegistrationsPage({
       <PageHeader
         title="Registrations"
         description="Online registrations from the public forms. Approving one creates the student's account and emails their sign-in details."
+        actions={<ExportButton table="registrations" query={{ status }} />}
       />
       <PillTabs
         aria-label="Status"

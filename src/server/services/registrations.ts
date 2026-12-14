@@ -207,14 +207,18 @@ export async function submitRegistration(input: {
 
 export const REG_PAGE_SIZE = 50;
 
-export async function listRegistrations(status: "new" | "approved" | "rejected", page = 1) {
+export async function listRegistrations(
+  status: "new" | "approved" | "rejected",
+  page = 1,
+  pageSize = REG_PAGE_SIZE,
+) {
   const where = { ...live, status };
   const [rows, total] = await Promise.all([
     prisma.registration.findMany({
       where,
       orderBy: { createdAt: status === "new" ? "asc" : "desc" },
-      skip: (page - 1) * REG_PAGE_SIZE,
-      take: REG_PAGE_SIZE,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
       include: { course: { select: { name: true } }, batch: { select: { code: true } } },
     }),
     prisma.registration.count({ where }),

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { KpiCard, StackTable, type StackColumn } from "@/components/kit";
+import { ExportButton, KpiCard, StackTable, type StackColumn } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { requireAdmin } from "@/server/auth/guards";
 import { batchAssessmentGrid, ensureAssessments } from "@/server/services/assessments";
@@ -71,6 +71,7 @@ export default async function AssessmentsPage({
       <PageHeader
         title="Assessments"
         description="Six module assessments. Students submit in the portal and can send a new version until it is marked."
+        actions={<ExportButton table="assessments" query={{ batch: batch.id }} />}
       />
       <div className="mb-6 grid grid-cols-2 gap-3 tab:grid-cols-4">
         <KpiCard

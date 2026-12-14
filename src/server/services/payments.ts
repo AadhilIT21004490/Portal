@@ -629,6 +629,8 @@ export interface PaymentFilters {
   batchId?: string;
   status?: "confirmed" | "pending" | "rejected";
   page?: number;
+  /** Exports ask for more rows than a screen page. */
+  pageSize?: number;
 }
 
 function dateRange(year?: number, month?: number) {
@@ -659,8 +661,8 @@ export async function listPayments(f: PaymentFilters) {
     prisma.payment.findMany({
       where,
       orderBy: [{ paidOn: "desc" }, { createdAt: "desc" }],
-      skip: (page - 1) * PAYMENT_PAGE_SIZE,
-      take: PAYMENT_PAGE_SIZE,
+      skip: (page - 1) * (f.pageSize ?? PAYMENT_PAGE_SIZE),
+      take: f.pageSize ?? PAYMENT_PAGE_SIZE,
       include: {
         enrolment: {
           include: {
@@ -767,7 +769,7 @@ export async function paymentYears() {
 // Refunds list (FR-4.5)
 // ---------------------------------------------------------------------------
 
-export async function listRefunds(f: { year?: number; page?: number }) {
+export async function listRefunds(f: { year?: number; page?: number; pageSize?: number }) {
   const range = dateRange(f.year);
   const where: Prisma.RefundWhereInput = { ...live, ...(range ? { refundedOn: range } : {}) };
   const page = Math.max(1, f.page ?? 1);
@@ -775,8 +777,8 @@ export async function listRefunds(f: { year?: number; page?: number }) {
     prisma.refund.findMany({
       where,
       orderBy: [{ refundedOn: "desc" }, { createdAt: "desc" }],
-      skip: (page - 1) * PAYMENT_PAGE_SIZE,
-      take: PAYMENT_PAGE_SIZE,
+      skip: (page - 1) * (f.pageSize ?? PAYMENT_PAGE_SIZE),
+      take: f.pageSize ?? PAYMENT_PAGE_SIZE,
       include: {
         recordedBy: { select: { name: true } },
         enrolment: {

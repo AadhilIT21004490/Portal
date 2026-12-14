@@ -1,5 +1,11 @@
 import { PageHeader } from "@/components/layout/page-header";
-import { StackTable, StatusTag, WhatsAppLink, type StackColumn } from "@/components/kit";
+import {
+  ExportButton,
+  StackTable,
+  StatusTag,
+  WhatsAppLink,
+  type StackColumn,
+} from "@/components/kit";
 import { formatDateTime } from "@/lib/dates";
 import { requireAdmin } from "@/server/auth/guards";
 import { isLocked } from "@/server/auth/lockout";
@@ -86,7 +92,12 @@ export default async function AdminUsersPage() {
       <PageHeader
         title="Admin users"
         description="Everyone here has full admin rights. Admins must use two-factor sign-in."
-        actions={<AddAdminButton />}
+        actions={
+          <>
+            <ExportButton table="admins" />
+            <AddAdminButton />
+          </>
+        }
       />
       <StackTable caption="Admin users" columns={columns} rows={rows} rowKey={(r) => r.id} />
     </>
