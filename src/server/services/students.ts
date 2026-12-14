@@ -97,6 +97,8 @@ export async function searchStudents(opts: {
   courseId?: string;
   batchId?: string;
   page?: number;
+  /** Exports ask for more rows than a screen page. */
+  pageSize?: number;
 }) {
   const q = opts.q?.trim();
   const digits = q?.replace(/\D/g, "") ?? "";
@@ -129,8 +131,8 @@ export async function searchStudents(opts: {
     prisma.student.findMany({
       where,
       orderBy: { fullName: "asc" },
-      skip: (page - 1) * STUDENT_PAGE_SIZE,
-      take: STUDENT_PAGE_SIZE,
+      skip: (page - 1) * (opts.pageSize ?? STUDENT_PAGE_SIZE),
+      take: opts.pageSize ?? STUDENT_PAGE_SIZE,
       include: {
         user: { select: { active: true } },
         enrolments: {

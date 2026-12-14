@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Filter } from "lucide-react";
-import { KpiCard, Pager } from "@/components/kit";
+import { ExportButton, KpiCard, Pager } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -88,6 +88,7 @@ export default async function AllPaymentsPage({ searchParams }: { searchParams: 
       <PageHeader
         title="All payments"
         description="Every payment across courses. LKR values use each payment's locked rate; refunds are deducted."
+        actions={<ExportButton table="payments" query={query} />}
       />
 
       <form

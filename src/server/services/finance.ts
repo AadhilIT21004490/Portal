@@ -110,6 +110,8 @@ export interface ExpenseFilters {
   /** A course id, or "general" for expenses with no course. */
   course?: string;
   page?: number;
+  /** Exports ask for more rows than a screen page. */
+  pageSize?: number;
 }
 
 function period(year: number, month?: number) {
@@ -135,8 +137,8 @@ export async function listExpenses(f: ExpenseFilters) {
     prisma.expense.findMany({
       where,
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-      skip: (page - 1) * EXPENSE_PAGE_SIZE,
-      take: EXPENSE_PAGE_SIZE,
+      skip: (page - 1) * (f.pageSize ?? EXPENSE_PAGE_SIZE),
+      take: f.pageSize ?? EXPENSE_PAGE_SIZE,
       include: {
         course: { select: { id: true, name: true, code: true } },
         recordedBy: { select: { name: true } },

@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { StackTable, type StackColumn } from "@/components/kit";
+import { ExportButton, StackTable, type StackColumn } from "@/components/kit";
 import { Card, CardTitle } from "@/components/ui/card";
 import { formatDate } from "@/lib/dates";
 import { requireAdmin } from "@/server/auth/guards";
@@ -91,7 +91,10 @@ export default async function ExchangeRatesPage() {
               saves and locks its own rate, so changing a rate here never changes past payments.
             </p>
           </div>
-          <AddRateButton currencies={[...FOREIGN_CURRENCIES]} today={today} />
+          <div className="flex flex-wrap gap-2">
+            <ExportButton table="exchange-rates" />
+            <AddRateButton currencies={[...FOREIGN_CURRENCIES]} today={today} />
+          </div>
         </div>
       </Card>
       <StackTable

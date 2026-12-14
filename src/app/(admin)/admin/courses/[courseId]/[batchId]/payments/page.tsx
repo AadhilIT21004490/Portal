@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { KpiCard, Pager, StackTable, StatusTag } from "@/components/kit";
+import { ExportButton, KpiCard, Pager, StackTable, StatusTag } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatDay } from "@/lib/dates";
 import { formatMoney, toCents } from "@/lib/money";
@@ -48,6 +48,7 @@ export default async function BatchPaymentsPage({
       <PageHeader
         title="Payments"
         description={`Amounts in ${cur}. Only confirmed payments count as paid; refunds are deducted.`}
+        actions={<ExportButton table="batch-payments" query={{ batch: batch.id }} />}
       />
       <div className="mb-6 grid grid-cols-2 gap-3 tab:grid-cols-4">
         <KpiCard

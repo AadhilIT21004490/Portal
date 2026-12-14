@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Eye } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { DuePayment, StackTable, StatusTag, WhatsAppLink } from "@/components/kit";
+import { DuePayment, ExportButton, StackTable, StatusTag, WhatsAppLink } from "@/components/kit";
 import { Card } from "@/components/ui/card";
 import { groupWord } from "@/lib/courses";
 import { formatDateTime, formatDay } from "@/lib/dates";
@@ -20,7 +20,7 @@ import {
   RecordPaymentDialog,
   RefundDialog,
 } from "../../payments/payment-dialogs";
-import { PAYMENT_STATUS_LABEL } from "../../payments/payments-table";
+import { PAYMENT_STATUS_LABEL } from "@/lib/payments";
 import { enrolmentRef, paymentRef, ratesMap, todayInput } from "../../payments/refs";
 import { PrivacyCard } from "./privacy-card";
 import { MoveEnrolment, ProfileActions } from "./profile-actions";
@@ -96,6 +96,11 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                 <Eye /> View as student
               </Link>
             </Button>
+            <ExportButton
+              table="student-payments"
+              query={{ student: s.id }}
+              label="Payments (Excel)"
+            />
             <ProfileActions
               studentId={s.id}
               values={studentValues(s)}

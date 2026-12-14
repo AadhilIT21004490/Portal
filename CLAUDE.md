@@ -61,8 +61,9 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Payment maths is in `src/server/payments-math.ts` (cents as bigint); instalment status in `src/server/status.ts`. `payments.applied_amount` is the amount in the enrolment currency; a trigger locks the rate and amounts of confirmed payments.
 - Interactive transactions pass `TX_OPTIONS` (`src/server/db.ts`): audited writes plus a remote pooler outrun Prisma's 5 s default.
 - Exports go through `src/server/exports.ts` (formula-injection guard) and are audited.
+- Every admin table has an "Excel" button: `<ExportButton table="..." query={filters}>` (kit) links to `/api/exports/table/[table]`, which runs the builder in `TABLE_EXPORTS` (`src/server/table-exports.ts`) with the page's filters across all pages, writes the workbook with `toXlsx()` (`src/server/xlsx.ts`) and audits it. A new table adds a builder that reads the same service as its page. The roster (`/api/exports/batch/[id]`, also CSV) and Finance (`/api/exports/finance`, also PDF) keep their own routes.
 - Without `RESEND_API_KEY`, setting `EMAIL_OUTBOX_DIR` makes emails append to `outbox.jsonl`; e2e reads sign-in links from it.
-- E2E runs on one worker (shared database and rate limits). Dev-server first-compile reloads can make runs flaky; for a reliable run use a production build: `NEXT_DIST_DIR=.next-build npm run build`, then `NEXT_DIST_DIR=.next-build EMAIL_OUTBOX_DIR=test-results/outbox npx next start -p 3100`, then `E2E_BASE_URL=http://localhost:3100 npm run test:e2e`. `.next-build` leaves `npm run dev`'s `.next` alone.
+- E2E runs on one worker (shared database and rate limits). Dev-server first-compile reloads can make runs flaky; for a reliable run use a production build: `NEXT_DIST_DIR=.next-build npm run build`, then `RESEND_API_KEY= NEXT_DIST_DIR=.next-build EMAIL_OUTBOX_DIR=test-results/outbox npx next start -p 3100` (blank the key so emails go to the outbox even when `.env.local` has a real one), then `E2E_BASE_URL=http://localhost:3100 npm run test:e2e`. `.next-build` leaves `npm run dev`'s `.next` alone.
 
 ## Payments (Phase 4)
 
