@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as Popover from "@radix-ui/react-popover";
 import {
+  ArrowLeftRight,
   Bell,
   BellRing,
   CalendarClock,
@@ -59,6 +60,8 @@ const KINDS: Record<string, [LucideIcon, Tone]> = {
   assessment_submitted: [FileUp, "accent"],
   assessment_marked: [ClipboardCheck, "success"],
   erasure_request: [ShieldAlert, "danger"],
+  rate_held: [ArrowLeftRight, "warning"],
+  rate_failed: [ArrowLeftRight, "danger"],
 };
 
 /**

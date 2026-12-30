@@ -75,6 +75,7 @@ test("public, student and admin pages pass WCAG 2.1 AA checks (NFR-4.3)", async 
       "/admin/expenses",
       "/admin/notices",
       "/admin/settings",
+      "/admin/settings/exchange-rates",
       `/admin/courses/${course.courseId}`,
       `/admin/courses/${course.courseId}/${course.batchId}/students`,
       `/admin/courses/${course.courseId}/${course.batchId}/classes`,

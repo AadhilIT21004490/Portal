@@ -404,11 +404,13 @@ const exchangeRates: Builder = async () => {
           text("Currency", 10),
           { header: "1 unit in LKR", kind: "rate" },
           text("Since", 14),
+          text("Updates", 12),
         ],
         rows: current.map((r) => [
           r.currency,
           r.rate ?? "Not set",
           r.effectiveFrom ? formatDate(r.effectiveFrom, "UTC") : null,
+          r.automatic ? "Automatic" : "Manual",
         ]),
       },
       {
@@ -418,12 +420,14 @@ const exchangeRates: Builder = async () => {
           text("Currency", 10),
           { header: "Rate to LKR", kind: "rate" },
           text("Entered", 14),
+          text("Source", 12),
         ],
         rows: history.map((r) => [
           formatDate(r.effectiveFrom, "UTC"),
           r.currency,
           r.rate,
           formatDate(r.createdAt),
+          r.source === "automatic" ? "Automatic" : "Manual",
         ]),
       },
     ],

@@ -8,7 +8,11 @@ import { EMAIL_TEMPLATES, isTemplateKey } from "@/server/email/templates";
 import {
   addExchangeRate,
   archiveExchangeRate,
+  decideHeldRate,
+  FOREIGN_CURRENCIES,
   rateInputSchema,
+  setRateMode,
+  updateRatesFromFeed,
 } from "@/server/services/exchange-rates";
 import { getFileMeta } from "@/server/services/files";
 import {
@@ -56,7 +60,7 @@ export async function addRateAction(form: FormData): Promise<ActionResult> {
     );
   await addExchangeRate(ctx.db, parsed.data);
   revalidatePath("/admin/settings/exchange-rates");
-  return ok(`${parsed.data.currency} rate saved`);
+  return ok(`${parsed.data.currency} rate saved. ${parsed.data.currency} is now set to Manual`);
 }
 
 export async function archiveRateAction(id: string): Promise<ActionResult> {
@@ -65,6 +69,39 @@ export async function archiveRateAction(id: string): Promise<ActionResult> {
   await archiveExchangeRate(ctx.db, id);
   revalidatePath("/admin/settings/exchange-rates");
   return ok("Rate removed from the list");
+}
+
+export async function updateRatesNowAction(): Promise<ActionResult> {
+  const ctx = await requireAdmin();
+  const r = await updateRatesFromFeed(ctx.db);
+  revalidatePath("/admin/settings/exchange-rates");
+  if (!r.ok) return fail(`${r.error}. The last saved rates stay in use.`);
+  const parts = [
+    r.updated.length && `Updated: ${r.updated.join(", ")}`,
+    r.held.length && `Needs checking: ${r.held.join(", ")}`,
+  ].filter(Boolean);
+  return ok(parts.length ? parts.join(". ") : "Rates are already up to date");
+}
+
+export async function setRateModeAction(
+  currency: string,
+  automatic: boolean,
+): Promise<ActionResult> {
+  const ctx = await requireAdmin();
+  if (!FOREIGN_CURRENCIES.some((c) => c === currency) || typeof automatic !== "boolean")
+    return fail("Unknown currency");
+  await setRateMode(ctx.db, currency, automatic);
+  revalidatePath("/admin/settings/exchange-rates");
+  return ok(`${currency} is now ${automatic ? "automatic" : "manual"}`);
+}
+
+export async function decideHeldRateAction(id: string, accept: boolean): Promise<ActionResult> {
+  const ctx = await requireAdmin();
+  if (!z.uuid().safeParse(id).success || typeof accept !== "boolean") return fail("Rate not found");
+  const done = await decideHeldRate(ctx.db, id, accept);
+  revalidatePath("/admin/settings/exchange-rates");
+  if (!done) return fail("This rate is no longer waiting. Reload the page.");
+  return ok(accept ? "New rate accepted" : "New rate dismissed");
 }
 
 export async function saveTemplateAction(

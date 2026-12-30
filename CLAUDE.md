@@ -73,6 +73,7 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - No payment plans (D-7): students pay any amount; the balance due is net fee minus paid. Each enrolment has one live `instalments` row ("Course fee", the net fee) that carries the due date and reminder stamps; `updateFee()` keeps its amount in step. Show it with `<DuePayment>` (`src/components/kit/due-payment.tsx`); `enrolmentMoney()` returns `balance`, `dueDate` and `status` (`feeStatus()` in `status.ts`).
 - Batches carry a default `feeDueDate`; enrolments follow it until edited per student (`updateDueDate`).
 - Nightly reminders: `/api/cron/reminders` (Vercel cron, Bearer `CRON_SECRET`) runs `runPaymentReminders()`; each instalment is stamped before its email so it is never sent twice.
+- Default exchange rates (FR-14.3): `/api/cron/exchange-rates` (daily, Bearer `CRON_SECRET`) and "Update now" run `updateRatesFromFeed()` in `src/server/services/exchange-rates.ts`; the feed maths and the 5% rule are in `src/server/exchange-rate-feed.ts`. `held` rates are never used until accepted, so read rates through `currentRates()`. Typing in a rate switches that currency to Manual. The ExchangeRate-API credit link on the Exchange rates page is required by its terms.
 - Due-soon/overdue rules are `reminderFor()` and `feeStatus()` in `src/server/status.ts`.
 
 ## Classes and notices (Phase 5)

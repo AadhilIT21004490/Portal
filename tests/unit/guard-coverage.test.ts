@@ -24,6 +24,7 @@ const PUBLIC_ACTIONS: Record<string, string> = {
 const PUBLIC_ROUTES: Record<string, string> = {
   "api/auth/[...nextauth]/route.ts": "Auth.js",
   "api/cron/reminders/route.ts": "Bearer CRON_SECRET",
+  "api/cron/exchange-rates/route.ts": "Bearer CRON_SECRET",
   "api/register/policy/route.ts": "public upload rules",
   "api/register/uploads/presign/route.ts": "rate limit, draft key",
   "api/register/uploads/complete/route.ts": "rate limit, draft key",

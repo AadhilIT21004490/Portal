@@ -43,11 +43,23 @@ const templateOverridesSchema = z.record(z.string(), templateOverrideSchema);
 
 export const policyDocumentSchema = z.object({ fileId: z.uuid() });
 
+/** Currencies whose default rate ACL enters by hand; every other one updates itself (FR-14.3). */
+export const manualRatesSchema = z.object({ currencies: z.array(z.string().length(3)) });
+
+/** When the rates provider last answered, and why it last failed (FR-14.3). */
+export const rateSyncSchema = z.object({
+  lastSuccessAt: z.iso.datetime().nullable(),
+  lastError: z.string().nullable(),
+});
+export type RateSync = z.infer<typeof rateSyncSchema>;
+
 const SCHEMAS = {
   contact: contactSchema,
   tax_rate: taxRateSchema,
   email_templates: templateOverridesSchema,
   policy_document: policyDocumentSchema,
+  manual_rates: manualRatesSchema,
+  rate_sync: rateSyncSchema,
 } as const;
 type SettingKey = keyof typeof SCHEMAS;
 type SettingValue<K extends SettingKey> = z.infer<(typeof SCHEMAS)[K]>;
@@ -84,6 +96,14 @@ export async function writeSetting<K extends SettingKey>(db: Db, key: K, value: 
     update: { value: data },
   });
   if (SHARED_KEYS.has(key)) shared.delete(key);
+}
+
+export async function getManualRateCurrencies(): Promise<string[]> {
+  return (await readSetting("manual_rates"))?.currencies ?? [];
+}
+
+export async function getRateSync(): Promise<RateSync> {
+  return (await readSetting("rate_sync")) ?? { lastSuccessAt: null, lastError: null };
 }
 
 export async function getContact(): Promise<Contact> {

@@ -218,12 +218,16 @@ export async function createTestEnrolment(batchId: string, currency: string, fee
 }
 
 /** A suggested rate in Settings, effective today. Returns its id so the test can archive it. */
-export async function setTestRate(currency: string, rate: string) {
+export async function setTestRate(
+  currency: string,
+  rate: string,
+  status: "active" | "held" = "active",
+) {
   const id = randomUUID();
   await pool.query(
-    `INSERT INTO exchange_rates (id, currency, rate_to_lkr, effective_from, updated_at)
-     VALUES ($1, $2, $3, CURRENT_DATE, now())`,
-    [id, currency, rate],
+    `INSERT INTO exchange_rates (id, currency, rate_to_lkr, effective_from, status, updated_at)
+     VALUES ($1, $2, $3, (now() AT TIME ZONE 'Asia/Colombo')::date, $4::"RateStatus", now())`,
+    [id, currency, rate, status],
   );
   return id;
 }
@@ -232,6 +236,30 @@ export async function archiveRates(ids: string[]) {
   await pool.query(
     `UPDATE exchange_rates SET archived_at = now(), updated_at = now() WHERE id = ANY($1)`,
     [ids],
+  );
+}
+
+/** Archive the rate a test typed in through Settings. */
+export async function archiveRateByValue(currency: string, rate: string) {
+  await pool.query(
+    `UPDATE exchange_rates SET archived_at = now(), updated_at = now()
+      WHERE currency = $1 AND rate_to_lkr = $2 AND archived_at IS NULL`,
+    [currency, rate],
+  );
+}
+
+/** Which currencies are manual (FR-14.3), so a test can put the setting back. */
+export async function getManualRates(): Promise<string[]> {
+  const { rows } = await pool.query<{ value: { currencies: string[] } }>(
+    `SELECT value FROM settings WHERE key = 'manual_rates'`,
+  );
+  return rows[0]?.value.currencies ?? [];
+}
+
+export async function restoreManualRates(currencies: string[]) {
+  await pool.query(
+    `UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'manual_rates'`,
+    [JSON.stringify({ currencies })],
   );
 }
 

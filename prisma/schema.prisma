@@ -113,15 +113,29 @@ model Setting {
   @@map("settings")
 }
 
+/// Entered by ACL, or fetched from ExchangeRate-API (FR-14.3).
+enum RateSource {
+  manual
+  automatic
+}
+
+/// A held rate moved too far from the current one; it is not used until an admin accepts it.
+enum RateStatus {
+  active
+  held
+}
+
 /// Suggested (default) rates to LKR. A payment copies and locks its own rate (FR-7.3).
 model ExchangeRate {
-  id            String    @id @default(uuid()) @db.Uuid
-  currency      String    @db.VarChar(3)
-  rateToLkr     Decimal   @map("rate_to_lkr") @db.Decimal(14, 6)
-  effectiveFrom DateTime  @map("effective_from") @db.Date
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  archivedAt    DateTime? @map("archived_at") @db.Timestamptz(3)
+  id            String     @id @default(uuid()) @db.Uuid
+  currency      String     @db.VarChar(3)
+  rateToLkr     Decimal    @map("rate_to_lkr") @db.Decimal(14, 6)
+  effectiveFrom DateTime   @map("effective_from") @db.Date
+  source        RateSource @default(manual)
+  status        RateStatus @default(active)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt    DateTime?  @map("archived_at") @db.Timestamptz(3)
 
   @@index([currency, effectiveFrom])
   @@map("exchange_rates")

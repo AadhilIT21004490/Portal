@@ -201,8 +201,9 @@ IDs FR-7.x are kept from version 1 so existing tickets still match.
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-14.1 | Edit default exchange rates (see open item O-2), tax rate, ACL contact details and email templates. | Must |
+| FR-14.1 | Edit default exchange rates (see FR-14.3), tax rate, ACL contact details and email templates. | Must |
 | FR-14.2 | Contact links shown in the footer: WhatsApp +94 76 313 6718, admin@aclacademysl.com, aclacademysl.com, Facebook, LinkedIn, Instagram. | Must |
+| FR-14.3 | Default exchange rates update every day from ExchangeRate-API, with an "Update now" button. Each currency can be switched between Automatic and Manual. A move of more than 5% waits for an admin to accept it. If the service fails, the last saved rates stay in use and admins are notified. Saved payments are never changed (FR-7.3). | Must |
 
 ### A2.13 Admin tools
 
@@ -463,7 +464,7 @@ Every table has `id` (UUID), `created_at`, `updated_at` and `archived_at` (soft 
 | notices | course_id, batch_id (null = whole course), audience, title, body, emailed_at | FR-9.x |
 | notifications | user_id, type, title, link, read_at | FR-17.1 |
 | files | owner_type, owner_id, kind (file, link), r2_key or url, name, mime, size, uploaded_by | NFR-1.5 |
-| exchange_rates | currency, rate_to_lkr, effective_from (suggested rates only) | FR-14.1 |
+| exchange_rates | currency, rate_to_lkr, effective_from, source (`manual`, `automatic`), status (`active`, `held`) (suggested rates only) | FR-14.1, FR-14.3 |
 | settings | key/value: tax rate, contact details, email templates | FR-8.3, FR-14 |
 | audit_log | actor_id, action, entity, entity_id, before (JSONB), after (JSONB), ip | FR-7.8, NFR-7.1 |
 
@@ -644,6 +645,7 @@ Payments (phase 4) is the longest and riskiest phase, so it gets 3 weeks and the
 | D-5 | Fonts are Inter (text), Plus Jakarta Sans (headings, key figures) and JetBrains Mono (codes); changed from Poppins-only at ACL's request, Dec 2026. Colours are #0F3590, #F5925A and #F4F1EA. | NFR-4.2 |
 | D-6 | Only three roles: Admin (Super admin), Student (students and candidates), Applicant. No lecturer role. | A1.3 |
 | D-7 | No payment plans (full, 2 or 3 payments). Students pay any amount towards the course fee; the rest shows as the balance due on the admin student profile, the batch views and the student portal. Changed at ACL's request, Dec 2026. | FR-2.5, FR-3.3, FR-4.1, FR-7.1, FR-7.2, FR-7.5, FR-15.3, FR-15.4, FR-16.6 |
+| D-8 | Default exchange rates update daily from ExchangeRate-API (free open access, credit link required), with a manual switch per currency. Closes O-2. Dec 2026. | FR-14.1, FR-14.3 |
 
 ## C2. Corrections made to version 1
 
@@ -659,7 +661,7 @@ Payments (phase 4) is the longest and riskiest phase, so it gets 3 weeks and the
 | # | Question | Suggested answer | Needed by |
 | --- | --- | --- | --- |
 | O-1 | Which tax rate and method should finance use (company or individual, and from which date)? | ACL's accountant confirms | Phase 8 |
-| O-2 | Exchange rate source: entered manually by ACL, or fetched daily from a rates API (for example the Central Bank of Sri Lanka) and editable? There is no official Google conversion API. | Manual for release 1, with a "check on Google" link | Phase 4 |
+| O-2 | Exchange rate source: entered manually by ACL, or fetched daily from a rates API (for example the Central Bank of Sri Lanka) and editable? There is no official Google conversion API. | Decided (D-8): daily from ExchangeRate-API, editable, with a "check on Google" link | Phase 4 |
 | O-3 | Should students sign in with email and password only, or also with Google/Microsoft? | Email and password only for release 1 | Phase 1 |
 | O-4 | Refund policy text for the registration form. | ACL supplies | Phase 3 |
 | O-5 | Fee due dates: fixed per batch, or set per student? | Default from the batch, editable per student | Phase 4 |
