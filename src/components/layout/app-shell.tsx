@@ -64,7 +64,7 @@ export async function AppShell({
         >
           {children}
         </main>
-        <SiteFooter />
+        <SiteFooter variant="compact" />
       </div>
     </div>
   );
