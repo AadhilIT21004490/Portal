@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Banknote,
   CalendarDays,
+  ChartColumn,
   ClipboardCheck,
   ClipboardList,
   FileClock,
@@ -30,6 +31,7 @@ import type { NavGroup, NavIconKey, NavItem } from "./nav-config";
 
 const ICONS: Record<NavIconKey, LucideIcon> = {
   dashboard: LayoutDashboard,
+  insights: ChartColumn,
   registrations: ClipboardList,
   students: Users,
   payments: Banknote,

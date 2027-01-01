@@ -723,3 +723,69 @@ export async function liveTestCourseCodes() {
   );
   return rows.map((r) => r.code);
 }
+
+// ---------------------------------------------------------------------------
+// Insights (FR-2.7)
+// ---------------------------------------------------------------------------
+
+/** Backdate a test enrolment, set its due date `daysLate` ago and the student's source. */
+export async function setInsightFacts(
+  e: { enrolmentId: string; studentId: string },
+  f: { createdAt: string; source?: string; daysLate?: number },
+) {
+  await pool.query(`UPDATE enrolments SET created_at = $2 WHERE id = $1`, [
+    e.enrolmentId,
+    f.createdAt,
+  ]);
+  await pool.query(`UPDATE students SET heard_from = $2 WHERE id = $1`, [
+    e.studentId,
+    f.source ?? null,
+  ]);
+  if (f.daysLate !== undefined)
+    await pool.query(
+      `UPDATE instalments SET due_date = (now() AT TIME ZONE 'Asia/Colombo')::date - $2::int
+        WHERE enrolment_id = $1`,
+      [e.enrolmentId, f.daysLate],
+    );
+}
+
+export async function addTestRegistration(
+  course: { courseId: string; batchId: string },
+  status: "new" | "approved" | "rejected",
+  createdAt: string,
+) {
+  await pool.query(
+    `INSERT INTO registrations (id, course_id, batch_id, email, full_name, answers, draft_key, status, created_at, reject_reason, updated_at)
+     VALUES ($1, $2, $3, $7, 'E2E Insights', '{}', $4, $5, $6, $8, now())`,
+    [
+      randomUUID(),
+      course.courseId,
+      course.batchId,
+      randomUUID(),
+      status,
+      createdAt,
+      `e2e-insights-${randomUUID()}@example.test`, // one live application per email and batch
+      status === "rejected" ? "E2E" : null,
+    ],
+  );
+}
+
+/** An LKR expense of a course. Returns its id for archiveExpense(). */
+export async function addTestExpense(
+  courseId: string,
+  e: { date: string; amount: string; recordedBy: string },
+) {
+  const id = randomUUID();
+  await pool.query(
+    `INSERT INTO expenses (id, date, category, description, amount, currency, rate_to_lkr, amount_lkr, course_id, recorded_by, updated_at)
+     VALUES ($1, $2, 'Rent', 'E2E insights', $3, 'LKR', 1, $3, $4, $5, now())`,
+    [id, e.date, e.amount, courseId, e.recordedBy],
+  );
+  return id;
+}
+
+export async function archiveExpense(id: string) {
+  await pool.query(`UPDATE expenses SET archived_at = now(), updated_at = now() WHERE id = $1`, [
+    id,
+  ]);
+}

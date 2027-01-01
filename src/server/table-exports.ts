@@ -16,6 +16,7 @@ import {
   paymentYears,
   type PaymentFilters,
 } from "@/server/services/payments";
+import { insightCourses, insightsReport, insightYears } from "@/server/services/insights";
 import { listRegistrations } from "@/server/services/registrations";
 import { batchStudents, searchStudents, studentProfile } from "@/server/services/students";
 import type { Sheet, SheetColumn } from "@/server/xlsx";
@@ -709,7 +710,132 @@ const studentPayments: Builder = async (sp) => {
   };
 };
 
+/** /admin/insights (FR-2.7): year and course. Every figure behind the charts. */
+const insights: Builder = async (sp) => {
+  const [{ years, current }, courses] = await Promise.all([insightYears(), insightCourses()]);
+  const year = years.find((y) => String(y) === sp.get("year")) ?? current;
+  const course = courses.find((c) => c.id === sp.get("course"));
+  const r = await insightsReport(year, course?.id);
+  const count = (header: string): SheetColumn => ({ header, kind: "number" });
+  const percent = (v: number | null) => (v === null ? "—" : `${v}%`);
+  const past = r.months.filter((m) => m.month <= r.lastMonth);
+  return {
+    file: `acl-insights-${year}${course ? `-${course.code}` : ""}-${today()}`,
+    entity: "Insights",
+    sheets: [
+      {
+        name: "By month",
+        columns: [
+          text(`Month, ${year}`, 14),
+          count("Registrations"),
+          count("Enrolments"),
+          ...r.courses.map((c) => count(`Enrolments ${c.code}`)),
+          money("Income LKR"),
+          money("Expenses LKR"),
+        ],
+        rows: past.map((m) => [
+          MONTHS[m.month - 1]!,
+          m.registrations,
+          m.enrolments,
+          ...r.courses.map((c) => m.byCourse.find((x) => x.courseId === c.id)?.count ?? 0),
+          m.income,
+          m.expenses,
+        ]),
+      },
+      {
+        name: "Collection today",
+        columns: [
+          text("Batch"),
+          count("Students"),
+          money("Fees LKR"),
+          money("Collected LKR"),
+          money("Outstanding LKR"),
+          text("Collected", 12),
+        ],
+        rows: r.collection.rows.map((b) => [
+          b.name,
+          b.students,
+          b.fee,
+          b.collected,
+          b.outstanding,
+          percent(b.rate),
+        ]),
+      },
+      {
+        name: "Overdue today",
+        columns: [
+          text("Student"),
+          text("Batch"),
+          text("Due date", 14),
+          count("Days late"),
+          text("Age", 14),
+          text("Currency", 10),
+          money("Balance"),
+          money("Balance LKR"),
+        ],
+        rows: r.overdue.rows.map((o) => [
+          o.name,
+          o.batch,
+          formatDay(o.dueDate),
+          o.daysLate,
+          o.age,
+          o.currency,
+          o.balance,
+          o.balanceLkr,
+        ]),
+      },
+      {
+        name: "Approvals",
+        columns: [
+          text(`Course, ${year}`, 32),
+          count("Registrations"),
+          count("Approved"),
+          count("Rejected"),
+          count("Waiting"),
+          text("Approval rate", 14),
+        ],
+        rows: r.approvals.byCourse.map((c) => [
+          c.name,
+          c.total,
+          c.approved,
+          c.rejected,
+          c.waiting,
+          percent(c.rate),
+        ]),
+      },
+      {
+        name: "Sources",
+        columns: [
+          text(`Heard from, ${year}`, 28),
+          count("New students"),
+          text("Share", 10),
+          money("Income LKR"),
+        ],
+        rows: r.sources.rows.map((s) => [s.source, s.students, percent(s.share), s.income]),
+      },
+      {
+        name: "Margin",
+        columns: [
+          text(`Course, ${year}`, 32),
+          money("Income LKR"),
+          money("Expenses LKR"),
+          money("Profit LKR"),
+          text("Margin", 10),
+        ],
+        rows: r.margin.byCourse.map((c) => [
+          c.name,
+          c.income,
+          c.expenses,
+          c.profit,
+          percent(c.rate),
+        ]),
+      },
+    ],
+  };
+};
+
 export const TABLE_EXPORTS = {
+  insights,
   students,
   registrations,
   refunds,

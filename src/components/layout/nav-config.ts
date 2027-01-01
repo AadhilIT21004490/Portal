@@ -3,6 +3,7 @@ import type { PortalTab } from "@/components/portal/links";
 /** Sidebar entries. Plain data (icon by key) so server layouts can pass them to client nav. */
 export type NavIconKey =
   | "dashboard"
+  | "insights"
   | "registrations"
   | "students"
   | "payments"
@@ -41,6 +42,7 @@ export const ADMIN_NAV: NavGroup[] = [
     label: "Overview",
     items: [
       { href: "/admin", label: "Dashboard", icon: "dashboard", exact: true },
+      { href: "/admin/insights", label: "Insights", icon: "insights" },
       { href: "/admin/registrations", label: "Registrations", icon: "registrations" },
       { href: "/admin/students", label: "Students", icon: "students" },
       { href: "/admin/notices", label: "Notices", icon: "notices" },

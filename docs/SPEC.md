@@ -104,6 +104,7 @@ The admin portal opens on a dashboard of course tiles. Each course opens its bat
 | FR-2.4 | Show alerts: new student payment uploads, new registrations, overdue balances, mock reports pending or overdue, assessment submissions to mark. | Must |
 | FR-2.5 | Add a new course: name, code, currency, fee, grouping (batch or session), syllabus, tile colour. | Must |
 | FR-2.6 | Show "Coming up": classes and mock interviews in the next 14 days. | Should |
+| FR-2.7 | Insights page with charts, filtered by year and course: collection rate by batch, overdue balances by age, registration approval rate, enrolments per month by course, students and income by source, and profit margin by course; Excel export. Added at ACL's request, Jan 2027. | Should |
 
 ### A2.3 Courses, batches and sessions
 

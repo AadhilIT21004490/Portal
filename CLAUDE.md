@@ -112,6 +112,11 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Expenses: the 12 categories are in `src/lib/finance.ts`. Amount, currency, rate and LKR value are locked by the `expenses_lock_rate` trigger, so edits change details only; to fix the money, archive the expense and add it again. Receipts use `expense_receipt` (admin only).
 - Exports: `/api/exports/finance?year=&month=&format=xlsx|pdf` (audited). The PDF uses `@react-pdf/renderer` (`src/server/finance-pdf.tsx`, listed in `serverExternalPackages`).
 
+## Insights
+
+- `/admin/insights` (FR-2.7) draws `insightsReport(year, courseId?)` (`src/server/services/insights.ts`), which reuses `batchMoney()`, `overdueBalances()` and `financeReport()` so it agrees with the dashboard, All payments and Finance. Collection and overdue are as of today; the rest belongs to the chosen year. Ratios are in `src/server/insights-math.ts`; the overdue age rule is `overdueAge()` in `status.ts`.
+- Charts use the shadcn/ui component in `src/components/ui/chart.tsx` (Recharts). Colours are in `src/lib/insights.ts`, in an order checked for colour blindness: keep it. Money is turned into a number only to place a mark; tooltips print the original text. Each chart needs its figures as a table too ("Show the numbers").
+
 ## Hardening and data protection (Phase 9)
 
 - `tests/unit/guard-coverage.test.ts` parses every Server Action and Route Handler and fails if one does not start with a guard. Public entry points must be added to its allow-lists with the reason.
