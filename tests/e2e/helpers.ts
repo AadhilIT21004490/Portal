@@ -3,7 +3,7 @@ import { hash } from "@node-rs/argon2";
 import { config } from "dotenv";
 import { Pool } from "pg";
 import type { Page } from "@playwright/test";
-import { encryptSecret } from "../../src/server/auth/crypto";
+import { encryptSecret, hashToken, randomToken } from "../../src/server/auth/crypto";
 import { generateTotpSecret, totpAt } from "../../src/server/auth/totp";
 
 // Plain pg, not the generated Prisma client: Playwright loads tests as CommonJS,
@@ -53,6 +53,22 @@ export async function archiveUser(id: string) {
 /** Repeated local runs share one IP; clear sign-in counters so earlier runs do not throttle this one. */
 export async function resetSignInRateLimits() {
   await pool.query(`DELETE FROM rate_limits WHERE key LIKE 'login:%'`);
+}
+
+/** Clear the forgot-password counters (per IP and per email). */
+export async function resetPasswordResetLimits() {
+  await pool.query(`DELETE FROM rate_limits WHERE key LIKE 'reset:%'`);
+}
+
+/** A live password-reset token straight in the database, for a user the form would refuse. */
+export async function addResetToken(userId: string) {
+  const token = randomToken();
+  await pool.query(
+    `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, expires_at, updated_at)
+     VALUES ($1, $2, 'password_reset', $3, now() + interval '1 hour', now())`,
+    [randomUUID(), userId, hashToken(token)],
+  );
+  return token;
 }
 
 /** An admin who has already set up two-factor sign-in; returns the TOTP secret too. */

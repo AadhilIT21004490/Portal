@@ -89,7 +89,7 @@ The admin portal opens on a dashboard of course tiles. Each course opens its bat
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-1.1 | Admins and students sign in with email and password; a password reset link is sent by email. | Must |
+| FR-1.1 | Admins and students sign in with email and password. A student who forgets their password can have a reset link sent by email; admins cannot (D-9). | Must |
 | FR-1.2 | When ACL approves a registration, the system creates the student account and emails the student their username (their email address) and a way to set their password. See open item O-6 on how the password is set. | Must |
 | FR-1.3 | Access is role based (A1.3); a student can see only their own records and their own batch's classes and notices. | Must |
 | FR-1.4 | An admin can add, edit and deactivate admin users. | Must |
@@ -646,6 +646,7 @@ Payments (phase 4) is the longest and riskiest phase, so it gets 3 weeks and the
 | D-6 | Only three roles: Admin (Super admin), Student (students and candidates), Applicant. No lecturer role. | A1.3 |
 | D-7 | No payment plans (full, 2 or 3 payments). Students pay any amount towards the course fee; the rest shows as the balance due on the admin student profile, the batch views and the student portal. Changed at ACL's request, Dec 2026. | FR-2.5, FR-3.3, FR-4.1, FR-7.1, FR-7.2, FR-7.5, FR-15.3, FR-15.4, FR-16.6 |
 | D-8 | Default exchange rates update daily from ExchangeRate-API (free open access, credit link required), with a manual switch per currency. Closes O-2. Dec 2026. | FR-14.1, FR-14.3 |
+| D-9 | "Forgot password" works for students only. An admin who forgets their password gets a new set-password link from whoever runs the server (`npm run admin -- link <email>`). Jan 2027. | FR-1.1 |
 
 ## C2. Corrections made to version 1
 

@@ -69,7 +69,7 @@ export function LoginForm({ next, notice }: { next: string; notice?: string }) {
       <SubmitButton className="w-full">{codeStep ? "Verify and sign in" : "Sign in"}</SubmitButton>
       {!codeStep && (
         <Link href="/forgot-password" className="text-center text-sm text-primary hover:underline">
-          Forgot your password?
+          Student? Reset a forgotten password
         </Link>
       )}
     </form>

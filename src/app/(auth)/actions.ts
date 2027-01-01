@@ -59,7 +59,7 @@ export async function forgotPasswordAction(
     return fail("Enter a valid email address", { email: "Enter a valid email address" });
   await requestPasswordReset(parsed.data, ipFromHeaders(await headers()));
   return ok(
-    "If that email has an account, a reset link is on its way. Check your inbox and spam folder.",
+    "If that email belongs to a student account, a reset link is on its way. Check your inbox and spam folder. The link works for 1 hour.",
   );
 }
 

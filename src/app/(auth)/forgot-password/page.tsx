@@ -13,7 +13,10 @@ export default function ForgotPasswordPage() {
     <form action={action} className="grid gap-4" noValidate>
       <div>
         <h1 className="text-xl font-semibold text-primary">Reset your password</h1>
-        <p className="mt-1 text-sm text-muted">We will email you a link to set a new password.</p>
+        <p className="mt-1 text-sm text-muted">
+          For students. Enter the email you registered with and we will send you a link to set a new
+          password.
+        </p>
       </div>
       {state?.ok && <FormMessage tone="success">{state.message}</FormMessage>}
       {state && !state.ok && <FormMessage tone="error">{state.error}</FormMessage>}
@@ -23,6 +26,9 @@ export default function ForgotPasswordPage() {
           <SubmitButton className="w-full">Send reset link</SubmitButton>
         </>
       )}
+      <p className="text-center text-xs text-muted">
+        Admin passwords cannot be reset here. Contact whoever manages the portal.
+      </p>
       <Link href="/login" className="text-center text-sm text-primary hover:underline">
         Back to sign in
       </Link>

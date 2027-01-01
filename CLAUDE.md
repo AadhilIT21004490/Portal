@@ -34,6 +34,7 @@ Read `docs/SPEC.md` before any task. Build phase by phase (Part B, section B6). 
 - Hard deletes throw (except RateLimit). Archive with `archivedAt`.
 - Sessions are Auth.js JWT cookies; `users.session_version` is checked on every request, so bump it to sign a user out everywhere.
 - Admins must have TOTP 2FA (NFR-1.4). Rescue commands: `npm run admin -- link|reset-2fa|unlock <email>`.
+- "Forgot password" (`requestPasswordReset()`) is for students only (D-9); the reply is the same for every email. `peekAuthToken()` also refuses a `password_reset` token for an admin. Admins recover with the `link` command above.
 - File uploads: add the owner type to `FILE_OWNER_RULES` in `src/server/files-policy.ts`, then use `<FileUploader ownerType=...>`.
 - The header bell (`src/components/layout/notification-bell.tsx`) opens a Radix popover with the latest 6 notifications, loaded on open through `src/app/actions/notifications.ts`. Opening one marks it read and follows its link; × archives it. Give each new notification type an icon and colour in `KINDS` there.
 - Email wording lives in `src/server/email/templates.ts` and is editable in Settings; send with `sendTemplate()`.

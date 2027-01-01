@@ -59,24 +59,33 @@ function isActive(pathname: string, item: NavItem) {
 
 /**
  * Vertical sidebar menu (NFR-4.1): in the fixed sidebar at 900 px and wider,
- * and in the slide-in drawer below that.
+ * and in the slide-in drawer below that. Collapsed, it shows icons only: the
+ * names stay for screen readers and appear as tooltips.
  */
 export function SideNav({
   groups,
   label,
   onNavigate,
+  collapsed = false,
 }: {
   groups: NavGroup[];
   label: string;
   onNavigate?: () => void;
+  collapsed?: boolean;
 }) {
   const pathname = usePathname();
   return (
-    <nav aria-label={label} className="grid gap-5">
-      {groups.map((g) => (
-        <div key={g.label}>
+    <nav aria-label={label} className={cn("grid", collapsed ? "gap-3" : "gap-5")}>
+      {groups.map((g, i) => (
+        <div key={g.label} className={cn(collapsed && i > 0 && "border-t border-line pt-3")}>
           {groups.length > 1 && (
-            <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-muted uppercase">
+            <p
+              className={cn(
+                collapsed
+                  ? "sr-only"
+                  : "mb-1.5 px-3 text-[11px] font-semibold tracking-wider whitespace-nowrap text-muted uppercase",
+              )}
+            >
               {g.label}
             </p>
           )}
@@ -89,9 +98,11 @@ export function SideNav({
                   <Link
                     href={item.href}
                     onClick={onNavigate}
+                    title={collapsed ? item.label : undefined}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
+                      "flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium whitespace-nowrap transition-colors",
+                      collapsed && "justify-center",
                       active
                         ? "bg-primary text-white shadow-sm shadow-primary/20"
                         : "text-ink/75 hover:bg-primary-50 hover:text-primary",
@@ -101,7 +112,7 @@ export function SideNav({
                       className={cn("size-[18px] shrink-0", !active && "text-primary-400")}
                       aria-hidden
                     />
-                    {item.label}
+                    <span className={cn(collapsed && "sr-only")}>{item.label}</span>
                   </Link>
                 </li>
               );

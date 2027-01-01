@@ -76,15 +76,16 @@ export async function confirmTwoFactor(ctx: RequestContext, code: string) {
 }
 
 /**
- * Forgot password. Always reports success so the form does not reveal which
- * emails have accounts. Rate limited by IP and by email (NFR-1.6).
+ * Forgot password, for students only (FR-1.1, D-9). Always reports success so the
+ * form does not reveal which emails have accounts, or which belong to admins.
+ * Rate limited by IP and by email (NFR-1.6).
  */
 export async function requestPasswordReset(emailInput: string, ip: string | null) {
   const email = emailInput.trim().toLowerCase();
   if (ip && !(await hitRateLimit(`reset:ip:${ip}`, 10, 60 * 60))) return;
   if (!(await hitRateLimit(`reset:email:${email}`, 3, 60 * 60))) return;
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !user.active || user.archivedAt) return;
+  if (!user || user.role !== "student" || !user.active || user.archivedAt) return;
   // Someone who never set a password gets a fresh set-password link instead.
   const purpose = user.passwordHash ? "password_reset" : "set_password";
   const token = await issueAuthToken(user.id, purpose);

@@ -45,6 +45,8 @@ export async function peekAuthToken(token: string, purpose: AuthTokenPurpose) {
   )
     return null;
   if (!row.user.active || row.user.archivedAt) return null;
+  // Reset links are for students only (D-9); admins use set-password links from an invite or the CLI.
+  if (purpose === "password_reset" && row.user.role !== "student") return null;
   return row;
 }
 
