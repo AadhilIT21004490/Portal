@@ -67,6 +67,7 @@ test("public, student and admin pages pass WCAG 2.1 AA checks (NFR-4.3)", async 
     await signInWith2fa(page, admin);
     for (const p of [
       "/admin",
+      "/admin/insights",
       "/admin/registrations",
       "/admin/students",
       `/admin/students/${st.studentId}`,

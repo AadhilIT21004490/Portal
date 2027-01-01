@@ -242,9 +242,14 @@ export interface FinanceReport {
   byCourse: (FinanceFigures & { courseId: string | null; name: string; code: string })[];
 }
 
-/** FR-8.2, FR-8.3: the finance report for a year, optionally narrowed to one month. */
-export async function financeReport(year: number, month?: number): Promise<FinanceReport> {
-  const [rows, taxPercent] = await Promise.all([yearSums(year), getTaxRatePercent()]);
+/** FR-8.2, FR-8.3: the finance report for a year, optionally narrowed to one month or one course. */
+export async function financeReport(
+  year: number,
+  month?: number,
+  courseId?: string,
+): Promise<FinanceReport> {
+  const [all, taxPercent] = await Promise.all([yearSums(year), getTaxRatePercent()]);
+  const rows = courseId ? all.filter((r) => r.course_id === courseId) : all;
   const inPeriod = month ? rows.filter((r) => r.month === month) : rows;
   const courseIds = [...new Set(inPeriod.map((r) => r.course_id).filter((c): c is string => !!c))];
   const courses = courseIds.length

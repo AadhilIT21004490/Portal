@@ -587,32 +587,50 @@ export async function paymentsOverviewLkr() {
   };
 }
 
-/** Students whose balance is Overdue, per course (FR-2.1 tile, FR-7.5). */
-export async function overdueStudentsByCourse(today = colomboToday()) {
+/** Every Overdue balance (FR-7.5), longest overdue first, in the enrolment's currency. */
+export async function overdueBalances(today = colomboToday(), courseId?: string) {
   const enrolments = await prisma.enrolment.findMany({
     where: {
       ...live,
       status: "active",
-      batch: { ...live, course: live },
+      batch: { ...live, course: live, ...(courseId ? { courseId } : {}) },
       instalments: { some: { ...live, dueDate: { lt: today } } },
     },
     include: {
-      batch: { select: { courseId: true } },
+      student: { select: { id: true, fullName: true } },
+      batch: { select: { code: true, courseId: true, course: { select: { code: true } } } },
       instalments: { where: live, orderBy: { number: "asc" } },
     },
   });
   const paid = await paidByEnrolment(enrolments.map((e) => e.id));
+  return enrolments
+    .flatMap((e) => {
+      const [i] = e.instalments;
+      if (!i?.dueDate) return [];
+      const amount = i.amount.toString();
+      const done = paidOf(paid, e.id).paid;
+      if (feeStatus({ amount, paid: done, dueDate: i.dueDate }, today) !== "Overdue") return [];
+      return [
+        {
+          enrolmentId: e.id,
+          studentId: e.student.id,
+          name: e.student.fullName,
+          courseId: e.batch.courseId,
+          batch: `${e.batch.course.code} ${e.batch.code}`,
+          currency: e.currency,
+          balance: fromCents(toCents(amount) - toCents(done)),
+          dueDate: i.dueDate,
+        },
+      ];
+    })
+    .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime());
+}
+
+/** Students whose balance is Overdue, per course (FR-2.1 tile, FR-7.5). */
+export async function overdueStudentsByCourse(today = colomboToday()) {
   const counts = new Map<string, number>();
-  for (const e of enrolments) {
-    const [i] = e.instalments;
-    const overdue =
-      !!i &&
-      feeStatus(
-        { amount: i.amount.toString(), paid: paidOf(paid, e.id).paid, dueDate: i.dueDate },
-        today,
-      ) === "Overdue";
-    if (overdue) counts.set(e.batch.courseId, (counts.get(e.batch.courseId) ?? 0) + 1);
-  }
+  for (const o of await overdueBalances(today))
+    counts.set(o.courseId, (counts.get(o.courseId) ?? 0) + 1);
   return counts;
 }
 

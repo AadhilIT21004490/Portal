@@ -41,6 +41,16 @@ export function daysUntil(date: Date, today: Date = colomboToday()): number {
   return Math.round((date.getTime() - today.getTime()) / DAY_MS);
 }
 
+export const OVERDUE_AGES = ["1–30 days", "31–60 days", "Over 60 days"] as const;
+export type OverdueAge = (typeof OVERDUE_AGES)[number];
+
+/** FR-2.7: how long a balance has been overdue, or null when its due date has not passed. */
+export function overdueAge(dueDate: Date, today: Date = colomboToday()): OverdueAge | null {
+  const late = -daysUntil(dueDate, today);
+  if (late <= 0) return null;
+  return late <= 30 ? "1–30 days" : late <= 60 ? "31–60 days" : "Over 60 days";
+}
+
 /**
  * FR-17.2: which nightly reminder a course fee needs, if any. "due_soon" in
  * the 3 days before its due date, "overdue" once it has passed; each is sent
