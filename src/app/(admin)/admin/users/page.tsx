@@ -38,6 +38,8 @@ export default async function AdminUsersPage() {
       key: "name",
       header: "Name",
       primary: true,
+      avatar: (r) => r.name,
+      sort: (r) => r.name,
       cell: (r) => (
         <span className="font-medium">
           {r.name}
@@ -81,6 +83,7 @@ export default async function AdminUsersPage() {
     {
       key: "last",
       header: "Last sign-in",
+      sort: (r) => r.lastLoginAt,
       cell: (r) =>
         r.lastLoginAt ? formatDateTime(r.lastLoginAt) : <span className="text-muted">Never</span>,
     },

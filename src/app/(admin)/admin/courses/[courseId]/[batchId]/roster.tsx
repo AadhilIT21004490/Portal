@@ -82,6 +82,8 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
       key: "name",
       header: "Name",
       primary: true,
+      avatar: (r) => r.name,
+      sort: (r) => r.name,
       wrap: true,
       cell: (r) => (
         <span className="inline-flex items-center gap-2">
@@ -142,6 +144,7 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
     {
       key: "balance",
       header: `Balance (${cur})`,
+      sort: (r) => toCents(r.balance),
       align: "right",
       cell: (r) => (
         <span className={toCents(r.balance) > 0n ? "font-semibold text-danger" : "text-success"}>
@@ -152,6 +155,7 @@ export async function Roster({ batch }: { batch: LoadedBatch }) {
     {
       key: "due",
       header: "Due by",
+      sort: (r) => r.dueDate,
       cell: (r) => (
         <span className="inline-flex flex-col gap-1 tab:items-start">
           {toCents(r.balance) > 0n && (

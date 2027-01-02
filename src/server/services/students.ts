@@ -1,4 +1,5 @@
 import "server-only";
+import { TABLE_PAGE_SIZE, type SortOf } from "@/lib/table";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { formatMoney, toCents } from "@/lib/money";
@@ -75,7 +76,12 @@ export async function studentCountsByBatch(batchIds: string[]) {
 // Search (FR-4.4)
 // ---------------------------------------------------------------------------
 
-export const STUDENT_PAGE_SIZE = 50;
+const STUDENT_ORDER: Record<SortOf<"students">, Prisma.StudentOrderByWithRelationInput> = {
+  name: { fullName: "asc" },
+  name_desc: { fullName: "desc" },
+  newest: { createdAt: "desc" },
+  oldest: { createdAt: "asc" },
+};
 
 /**
  * Phone search ignores spaces, dashes and the leading 0 or country code: the
@@ -96,6 +102,7 @@ export async function searchStudents(opts: {
   q?: string;
   courseId?: string;
   batchId?: string;
+  sort?: SortOf<"students">;
   page?: number;
   /** Exports ask for more rows than a screen page. */
   pageSize?: number;
@@ -130,9 +137,9 @@ export async function searchStudents(opts: {
   const [rows, total] = await Promise.all([
     prisma.student.findMany({
       where,
-      orderBy: { fullName: "asc" },
-      skip: (page - 1) * (opts.pageSize ?? STUDENT_PAGE_SIZE),
-      take: opts.pageSize ?? STUDENT_PAGE_SIZE,
+      orderBy: [STUDENT_ORDER[opts.sort ?? "name"], { id: "asc" }],
+      skip: (page - 1) * (opts.pageSize ?? TABLE_PAGE_SIZE),
+      take: opts.pageSize ?? TABLE_PAGE_SIZE,
       include: {
         user: { select: { active: true } },
         enrolments: {

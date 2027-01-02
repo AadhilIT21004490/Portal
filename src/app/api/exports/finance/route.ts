@@ -104,7 +104,7 @@ export async function GET(req: Request) {
   // Every expense of the period (FR-8.1), not just one page.
   const expenses = [];
   for (let page = 1; ; page++) {
-    const r = await listExpenses({ year, month, page });
+    const r = await listExpenses({ year, month, page, pageSize: 1000 });
     expenses.push(...r.rows);
     if (expenses.length >= r.total || !r.rows.length) break;
   }

@@ -3,7 +3,6 @@ import { FileDown, FileSpreadsheet } from "lucide-react";
 import { KpiCard, StackTable } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { MONTHS } from "@/lib/dates";
 import { formatAmount, toCents } from "@/lib/money";
 import { requireAdmin } from "@/server/auth/guards";
@@ -141,10 +140,10 @@ export default async function FinancePage({
       </section>
 
       <section aria-labelledby="months-h" className="mb-8">
-        <h2 id="months-h" className="mb-3 text-base font-semibold">
-          By month, {year}
-        </h2>
         <StackTable
+          kind="summary"
+          title={`By month, ${year}`}
+          titleId="months-h"
           caption={`By month, ${year}`}
           rows={monthRows}
           rowKey={(x) => x.key}
@@ -176,9 +175,10 @@ export default async function FinancePage({
       </section>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <h2 className="mb-3 text-base font-semibold">Expenses by category, {period}</h2>
+        <div>
           <StackTable
+            kind="summary"
+            title={`Expenses by category, ${period}`}
             caption={`Expenses by category, ${period}`}
             rows={r.byCategory}
             rowKey={(c) => c.category}
@@ -205,10 +205,11 @@ export default async function FinancePage({
           >
             See the expenses
           </Link>
-        </Card>
-        <Card>
-          <h2 className="mb-3 text-base font-semibold">Profit by course, {period}</h2>
+        </div>
+        <div>
           <StackTable
+            kind="summary"
+            title={`Profit by course, ${period}`}
             caption={`Profit by course, ${period}`}
             rows={r.byCourse}
             rowKey={(c) => c.courseId ?? "general"}
@@ -217,7 +218,6 @@ export default async function FinancePage({
               {
                 key: "course",
                 header: "Course",
-                wrap: true,
                 primary: true,
                 cell: (c) => (c.code ? `${c.name} (${c.code})` : c.name),
               },
@@ -238,7 +238,7 @@ export default async function FinancePage({
             }}
           />
           <p className="mt-2 text-xs text-muted">General expenses belong to no course.</p>
-        </Card>
+        </div>
       </div>
     </>
   );

@@ -36,20 +36,24 @@ export function ScoreProgress({ mocks, caption }: { mocks: ScoredMock[]; caption
   const showChange = scored.length > 1;
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scores">
-      <table className="w-full min-w-[18rem] text-sm">
+      <table className="w-full min-w-[18rem] border-collapse text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-line text-left text-xs text-muted">
-            <th scope="col" className="py-2 pr-3 font-medium">
+          <tr className="text-left">
+            <th scope="col" className="border border-line px-3 py-2 font-semibold">
               Criterion (1 to 10)
             </th>
             {scored.map((m) => (
-              <th key={m.number} scope="col" className="px-2 py-2 text-right font-medium">
+              <th
+                key={m.number}
+                scope="col"
+                className="border border-line px-3 py-2 text-right font-semibold"
+              >
                 Mock {m.number}
               </th>
             ))}
             {showChange && (
-              <th scope="col" className="py-2 pl-2 text-right font-medium">
+              <th scope="col" className="border border-line px-3 py-2 text-right font-semibold">
                 Change
               </th>
             )}
@@ -57,33 +61,33 @@ export function ScoreProgress({ mocks, caption }: { mocks: ScoredMock[]; caption
         </thead>
         <tbody>
           {SCORE_CRITERIA.map((c) => (
-            <tr key={c.key} className="border-b border-line/60">
-              <th scope="row" className="py-2 pr-3 text-left font-normal">
+            <tr key={c.key}>
+              <th scope="row" className="border border-line px-3 py-2 text-left font-normal">
                 {c.label}
               </th>
               {scored.map((m) => (
-                <td key={m.number} className="px-2 py-2 text-right tabular-nums">
+                <td key={m.number} className="border border-line px-3 py-2 text-right tabular-nums">
                   {m.score[c.key]}
                 </td>
               ))}
               {showChange && (
-                <td className="py-2 pl-2 text-right tabular-nums">
+                <td className="border border-line px-3 py-2 text-right tabular-nums">
                   <Change from={first.score[c.key]} to={last.score[c.key]} />
                 </td>
               )}
             </tr>
           ))}
           <tr className="font-semibold">
-            <th scope="row" className="py-2 pr-3 text-left">
+            <th scope="row" className="border border-line px-3 py-2 text-left">
               Total (out of {SCORE_MAX_TOTAL})
             </th>
             {scored.map((m) => (
-              <td key={m.number} className="px-2 py-2 text-right tabular-nums">
+              <td key={m.number} className="border border-line px-3 py-2 text-right tabular-nums">
                 {m.score.total}
               </td>
             ))}
             {showChange && (
-              <td className="py-2 pl-2 text-right tabular-nums">
+              <td className="border border-line px-3 py-2 text-right tabular-nums">
                 <Change from={first.score.total} to={last.score.total} />
               </td>
             )}

@@ -56,6 +56,8 @@ export default async function ReportsPage({
       key: "candidate",
       header: "Candidate",
       primary: true,
+      avatar: (r: Row) => r.candidate,
+      sort: (r: Row) => r.candidate,
       cell: (r: Row) => (
         <Link
           href={`/admin/students/${r.studentId}`}
@@ -69,6 +71,7 @@ export default async function ReportsPage({
     {
       key: "date",
       header: "Date (Sri Lanka)",
+      sort: (r: Row) => (r.mock.startsAt ? new Date(r.mock.startsAt) : null),
       cell: (r: Row) => (r.mock.startsAt ? formatDateTime(r.mock.startsAt) : "Not set"),
     },
     {
@@ -129,10 +132,14 @@ export default async function ReportsPage({
           const list = rows.filter((r) => r.mock.reportStatus === g.status);
           return (
             <section key={g.id} id={g.id} aria-labelledby={`${g.id}-h`} className="scroll-mt-20">
-              <h2 id={`${g.id}-h`} className="mb-3 flex items-center gap-2 text-base font-semibold">
-                <StatusTag>{g.title}</StatusTag> {list.length} report{list.length === 1 ? "" : "s"}
-              </h2>
               <StackTable
+                titleId={`${g.id}-h`}
+                title={
+                  <span className="flex items-center gap-2">
+                    <StatusTag>{g.title}</StatusTag> {list.length} report
+                    {list.length === 1 ? "" : "s"}
+                  </span>
+                }
                 caption={`${g.title} reports`}
                 columns={columns}
                 rows={list}
@@ -144,10 +151,9 @@ export default async function ReportsPage({
         })}
         {notDue.length > 0 && (
           <section aria-labelledby="later-h">
-            <h2 id="later-h" className="mb-3 text-base font-semibold">
-              Not due yet, cancelled or no-show ({notDue.length})
-            </h2>
             <StackTable
+              titleId="later-h"
+              title={`Not due yet, cancelled or no-show (${notDue.length})`}
               caption="Mocks with no report due"
               columns={columns}
               rows={notDue}

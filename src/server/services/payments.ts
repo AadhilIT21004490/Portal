@@ -1,4 +1,5 @@
 import "server-only";
+import { TABLE_PAGE_SIZE, type SortOf } from "@/lib/table";
 import { Prisma } from "@/generated/prisma/client";
 import { formatDay } from "@/lib/dates";
 import { formatMoney, fromCents, toCents } from "@/lib/money";
@@ -638,7 +639,32 @@ export async function overdueStudentsByCourse(today = colomboToday()) {
 // All payments (FR-7.6)
 // ---------------------------------------------------------------------------
 
-export const PAYMENT_PAGE_SIZE = 50;
+const PAYMENT_ORDER: Record<SortOf<"money">, Prisma.PaymentOrderByWithRelationInput> = {
+  newest: { paidOn: "desc" },
+  oldest: { paidOn: "asc" },
+  high: { amountLkr: "desc" },
+  low: { amountLkr: "asc" },
+};
+
+const REFUND_ORDER: Record<SortOf<"money">, Prisma.RefundOrderByWithRelationInput> = {
+  newest: { refundedOn: "desc" },
+  oldest: { refundedOn: "asc" },
+  high: { amountLkr: "desc" },
+  low: { amountLkr: "asc" },
+};
+
+/** Search by student name or email; it narrows totals too, like any other filter. */
+const studentMatches = (q: string | undefined): Prisma.EnrolmentWhereInput =>
+  q
+    ? {
+        student: {
+          OR: [
+            { fullName: { contains: q, mode: "insensitive" } },
+            { email: { contains: q.toLowerCase() } },
+          ],
+        },
+      }
+    : {};
 
 export interface PaymentFilters {
   year?: number;
@@ -646,6 +672,9 @@ export interface PaymentFilters {
   courseId?: string;
   batchId?: string;
   status?: "confirmed" | "pending" | "rejected";
+  /** Student name or email. */
+  q?: string;
+  sort?: SortOf<"money">;
   page?: number;
   /** Exports ask for more rows than a screen page. */
   pageSize?: number;
@@ -667,6 +696,7 @@ export async function listPayments(f: PaymentFilters) {
       ...(f.batchId ? { id: f.batchId } : {}),
       ...(f.courseId ? { courseId: f.courseId } : {}),
     },
+    ...studentMatches(f.q),
   };
   const where: Prisma.PaymentWhereInput = {
     ...live,
@@ -678,9 +708,9 @@ export async function listPayments(f: PaymentFilters) {
   const [rows, total, received, refunds, pendingCount] = await Promise.all([
     prisma.payment.findMany({
       where,
-      orderBy: [{ paidOn: "desc" }, { createdAt: "desc" }],
-      skip: (page - 1) * (f.pageSize ?? PAYMENT_PAGE_SIZE),
-      take: f.pageSize ?? PAYMENT_PAGE_SIZE,
+      orderBy: [PAYMENT_ORDER[f.sort ?? "newest"], { createdAt: "desc" }, { id: "asc" }],
+      skip: (page - 1) * (f.pageSize ?? TABLE_PAGE_SIZE),
+      take: f.pageSize ?? TABLE_PAGE_SIZE,
       include: {
         enrolment: {
           include: {
@@ -787,16 +817,27 @@ export async function paymentYears() {
 // Refunds list (FR-4.5)
 // ---------------------------------------------------------------------------
 
-export async function listRefunds(f: { year?: number; page?: number; pageSize?: number }) {
+export async function listRefunds(f: {
+  year?: number;
+  /** Student name or email. */
+  q?: string;
+  sort?: SortOf<"money">;
+  page?: number;
+  pageSize?: number;
+}) {
   const range = dateRange(f.year);
-  const where: Prisma.RefundWhereInput = { ...live, ...(range ? { refundedOn: range } : {}) };
+  const where: Prisma.RefundWhereInput = {
+    ...live,
+    ...(range ? { refundedOn: range } : {}),
+    ...(f.q ? { enrolment: studentMatches(f.q) } : {}),
+  };
   const page = Math.max(1, f.page ?? 1);
   const [rows, total, sum] = await Promise.all([
     prisma.refund.findMany({
       where,
-      orderBy: [{ refundedOn: "desc" }, { createdAt: "desc" }],
-      skip: (page - 1) * (f.pageSize ?? PAYMENT_PAGE_SIZE),
-      take: f.pageSize ?? PAYMENT_PAGE_SIZE,
+      orderBy: [REFUND_ORDER[f.sort ?? "newest"], { createdAt: "desc" }, { id: "asc" }],
+      skip: (page - 1) * (f.pageSize ?? TABLE_PAGE_SIZE),
+      take: f.pageSize ?? TABLE_PAGE_SIZE,
       include: {
         recordedBy: { select: { name: true } },
         enrolment: {

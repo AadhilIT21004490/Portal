@@ -62,9 +62,9 @@ test("admin enrols 2FA, signs in with it, uploads a file and sees it in the audi
 
     // 5. The audit log shows the file and the setting change by this admin.
     await page.goto("/admin/audit?entity=File");
-    await expect(page.getByText(`by ${admin.name}`).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: admin.name }).first()).toBeVisible();
     await page.goto("/admin/audit?entity=Setting");
-    await expect(page.getByText(`by ${admin.name}`).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: admin.name }).first()).toBeVisible();
 
     const signIns = await countAudit(admin.id, "sign_in");
     expect(signIns).toBeGreaterThanOrEqual(2);

@@ -341,100 +341,107 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                 </div>
               )}
               <DuePayment money={m} currency={e.currency} />
-              <h3 className="mt-5 mb-2 text-sm font-semibold">Payment history</h3>
-              <StackTable
-                caption="Payments"
-                rows={e.payments}
-                rowKey={(p) => p.id}
-                emptyText="No payments recorded yet."
-                columns={[
-                  {
-                    key: "date",
-                    header: "Paid on",
-                    primary: true,
-                    cell: (p) => formatDay(p.paidOn),
-                  },
-                  {
-                    key: "amount",
-                    header: "Amount",
-                    align: "right",
-                    cell: (p) => (
-                      <span className="inline-flex flex-col items-end">
-                        <span>{formatMoney(p.amount, p.currency)}</span>
-                        {p.currency !== "LKR" && (
-                          <span className="text-xs text-muted">
-                            @ {p.rateToLkr.toFixed(4)} = {formatMoney(p.amountLkr, "LKR")}
-                          </span>
-                        )}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "applied",
-                    header: `Counts as (${e.currency})`,
-                    align: "right",
-                    cell: (p) =>
-                      p.status === "confirmed" ? formatMoney(p.appliedAmount, e.currency) : "—",
-                  },
-                  {
-                    key: "method",
-                    header: "Method",
-                    hideOnCard: true,
-                    cell: (p) =>
-                      [p.method, p.bankName, p.receiptNo && `No. ${p.receiptNo}`]
-                        .filter(Boolean)
-                        .join(" · ") || "—",
-                  },
-                  {
-                    key: "receipts",
-                    header: "Receipts",
-                    cell: (p) =>
-                      p.receipts.length ? (
-                        <span className="inline-flex flex-wrap gap-1">
-                          {p.receipts.map((f) => (
-                            <a
-                              key={f.id}
-                              href={`/api/files/${f.id}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-primary hover:underline"
-                            >
-                              {f.name}
-                            </a>
-                          ))}
+              <div className="mt-5">
+                <StackTable
+                  caption="Payments"
+                  title="Payment history"
+                  titleAs="h3"
+                  rows={e.payments}
+                  rowKey={(p) => p.id}
+                  emptyText="No payments recorded yet."
+                  columns={[
+                    {
+                      key: "date",
+                      header: "Paid on",
+                      sort: (p) => p.paidOn,
+                      primary: true,
+                      cell: (p) => formatDay(p.paidOn),
+                    },
+                    {
+                      key: "amount",
+                      header: "Amount",
+                      align: "right",
+                      cell: (p) => (
+                        <span className="inline-flex flex-col items-end">
+                          <span>{formatMoney(p.amount, p.currency)}</span>
+                          {p.currency !== "LKR" && (
+                            <span className="text-xs text-muted">
+                              @ {p.rateToLkr.toFixed(4)} = {formatMoney(p.amountLkr, "LKR")}
+                            </span>
+                          )}
                         </span>
-                      ) : (
-                        "—"
                       ),
-                  },
-                  {
-                    key: "status",
-                    header: "Status",
-                    cell: (p) => (
-                      <span className="inline-flex flex-col items-end gap-0.5 tab:items-start">
-                        <StatusTag>{PAYMENT_STATUS_LABEL[p.status]}</StatusTag>
-                        {p.reviewNote && <span className="text-xs text-muted">{p.reviewNote}</span>}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "actions",
-                    header: "",
-                    align: "right",
-                    cell: (p) => (
-                      <PaymentActions
-                        payment={paymentRef(p, p.receipts.length)}
-                        enrolment={ref}
-                        rates={rates}
-                      />
-                    ),
-                  },
-                ]}
-              />
+                    },
+                    {
+                      key: "applied",
+                      header: `Counts as (${e.currency})`,
+                      align: "right",
+                      cell: (p) =>
+                        p.status === "confirmed" ? formatMoney(p.appliedAmount, e.currency) : "—",
+                    },
+                    {
+                      key: "method",
+                      header: "Method",
+                      hideOnCard: true,
+                      cell: (p) =>
+                        [p.method, p.bankName, p.receiptNo && `No. ${p.receiptNo}`]
+                          .filter(Boolean)
+                          .join(" · ") || "—",
+                    },
+                    {
+                      key: "receipts",
+                      header: "Receipts",
+                      cell: (p) =>
+                        p.receipts.length ? (
+                          <span className="inline-flex flex-wrap gap-1">
+                            {p.receipts.map((f) => (
+                              <a
+                                key={f.id}
+                                href={`/api/files/${f.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-primary hover:underline"
+                              >
+                                {f.name}
+                              </a>
+                            ))}
+                          </span>
+                        ) : (
+                          "—"
+                        ),
+                    },
+                    {
+                      key: "status",
+                      header: "Status",
+                      cell: (p) => (
+                        <span className="inline-flex flex-col items-end gap-0.5 tab:items-start">
+                          <StatusTag>{PAYMENT_STATUS_LABEL[p.status]}</StatusTag>
+                          {p.reviewNote && (
+                            <span className="text-xs text-muted">{p.reviewNote}</span>
+                          )}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "actions",
+                      header: "",
+                      align: "right",
+                      cell: (p) => (
+                        <PaymentActions
+                          payment={paymentRef(p, p.receipts.length)}
+                          enrolment={ref}
+                          rates={rates}
+                        />
+                      ),
+                    },
+                  ]}
+                />
+              </div>
               {e.refunds.length > 0 && (
-                <>
-                  <h3 className="mt-5 mb-2 text-sm font-semibold">Refunds</h3>
+                <div className="mt-5">
                   <StackTable
+                    title="Refunds"
+                    titleAs="h3"
                     caption="Refunds"
                     rows={e.refunds}
                     rowKey={(r) => r.id}
@@ -442,6 +449,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                       {
                         key: "date",
                         header: "Refunded on",
+                        sort: (r) => r.refundedOn,
                         primary: true,
                         cell: (r) => formatDay(r.refundedOn),
                       },
@@ -461,7 +469,7 @@ export default async function StudentProfilePage({ params }: { params: Promise<{
                       { key: "by", header: "Recorded by", cell: (r) => r.recordedBy.name },
                     ]}
                   />
-                </>
+                </div>
               )}
             </Card>
           );

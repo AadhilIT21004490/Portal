@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { StackTable, StatusTag } from "@/components/kit";
 import { formatDay } from "@/lib/dates";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, toCents } from "@/lib/money";
+import type { TablePaging } from "@/components/kit/table-view";
 import { PAYMENT_SOURCE_LABEL, PAYMENT_STATUS_LABEL } from "@/lib/payments";
 import type { listPayments } from "@/server/services/payments";
 import { PaymentActions, type Rates } from "./payment-dialogs";
@@ -15,15 +16,24 @@ export function PaymentsTable({
   rates,
   emptyText,
   showCourse = true,
+  title,
+  titleId,
+  paging,
 }: {
   rows: Row[];
   rates: Rates;
   emptyText: string;
   showCourse?: boolean;
+  title?: string;
+  titleId?: string;
+  paging?: TablePaging;
 }) {
   return (
     <StackTable
-      caption="Payments"
+      caption={title ?? "Payments"}
+      title={title}
+      titleId={titleId}
+      paging={paging}
       rows={rows}
       rowKey={(p) => p.id}
       emptyText={emptyText}
@@ -32,6 +42,8 @@ export function PaymentsTable({
           key: "student",
           header: "Student",
           primary: true,
+          avatar: (p) => p.enrolment.student.fullName,
+          sort: (p) => p.enrolment.student.fullName,
           cell: (p) => (
             <Link
               href={`/admin/students/${p.enrolment.student.id}`}
@@ -51,7 +63,7 @@ export function PaymentsTable({
               },
             ]
           : []),
-        { key: "date", header: "Paid on", cell: (p) => formatDay(p.paidOn) },
+        { key: "date", header: "Paid on", cell: (p) => formatDay(p.paidOn), sort: (p) => p.paidOn },
         {
           key: "amount",
           header: "Amount",
@@ -61,6 +73,7 @@ export function PaymentsTable({
         {
           key: "lkr",
           header: "LKR",
+          sort: (p) => toCents(p.amountLkr),
           align: "right",
           cell: (p) =>
             p.status === "confirmed" ? (

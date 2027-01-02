@@ -89,10 +89,11 @@ export default async function ExchangeRatesPage() {
     {
       key: "from",
       header: "Effective from",
+      sort: (r) => r.effectiveFrom,
       primary: true,
       cell: (r) => formatDate(r.effectiveFrom, "UTC"),
     },
-    { key: "currency", header: "Currency", cell: (r) => r.currency },
+    { key: "currency", header: "Currency", cell: (r) => r.currency, sort: (r) => r.currency },
     { key: "rate", header: "Rate to LKR", align: "right", cell: (r) => r.rate },
     {
       key: "source",
@@ -171,15 +172,16 @@ export default async function ExchangeRatesPage() {
         </Card>
       )}
       <StackTable
+        kind="summary"
         caption="Current default rates"
         columns={currentCols}
         rows={current}
         rowKey={(r) => r.currency}
       />
       <div>
-        <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">History</h2>
         <StackTable
           caption="Rate history"
+          title="History"
           columns={historyCols}
           rows={history}
           rowKey={(r) => r.id}

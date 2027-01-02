@@ -48,6 +48,8 @@ export default async function AssessmentsPage({
       key: "name",
       header: "Student",
       primary: true,
+      avatar: (r) => r.name,
+      sort: (r) => r.name,
       cell: (r) => (
         <Link
           href={`/admin/students/${r.studentId}`}
@@ -93,8 +95,8 @@ export default async function AssessmentsPage({
           <AssessmentAdminCard key={a.id} a={a} />
         ))}
       </div>
-      <h2 className="mb-3 text-base font-semibold">Students</h2>
       <StackTable
+        title="Students"
         caption={`Assessment status in ${batch.code}`}
         columns={columns}
         rows={rows}

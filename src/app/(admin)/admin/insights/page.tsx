@@ -161,6 +161,7 @@ export default async function InsightsPage({
           />
           <Numbers>
             <StackTable
+              kind="embedded"
               caption={`Registrations and enrolments by month, ${year}`}
               rows={past}
               rowKey={(m) => String(m.month)}
@@ -225,6 +226,7 @@ export default async function InsightsPage({
               <OverdueChart data={r.overdue.ages} />
               <Numbers>
                 <StackTable
+                  kind="embedded"
                   caption="Overdue balances by age"
                   rows={r.overdue.ages}
                   rowKey={(a) => a.age}
@@ -279,6 +281,7 @@ export default async function InsightsPage({
           />
           <Numbers>
             <StackTable
+              kind="embedded"
               caption={`Enrolments by course and month, ${year}`}
               rows={past}
               rowKey={(m) => String(m.month)}
@@ -312,6 +315,7 @@ export default async function InsightsPage({
           />
           <Numbers>
             <StackTable
+              kind="embedded"
               caption={`Income and expenses by month, ${year}`}
               rows={past}
               rowKey={(m) => String(m.month)}
@@ -516,37 +520,37 @@ function BarTable({
 }) {
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
-    <table className="w-full text-sm">
+    <table className="w-full border-collapse text-sm">
       <caption className="sr-only">{caption}</caption>
-      <thead className="text-left text-xs text-muted">
+      <thead className="text-left">
         <tr>
-          <th scope="col" className="pb-2 font-medium">
+          <th scope="col" className="border border-line px-3 py-2.5 font-semibold">
             {head[0]}
           </th>
-          <th scope="col" className="pb-2 pl-3 text-right font-medium">
+          <th scope="col" className="border border-line px-3 py-2.5 text-right font-semibold">
             {head[1]}
           </th>
-          <th scope="col" className="w-[30%] pb-2 pl-4 font-medium">
+          <th scope="col" className="w-[30%] border border-line px-3 py-2.5 font-semibold">
             {head[2]}
           </th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-line border-t border-line">
+      <tbody>
         {rows.map((r) => (
           <tr key={r.key}>
-            <td className="py-2.5">
+            <td className="border border-line px-3 py-2.5">
               <span className="block font-medium">{r.name}</span>
               <span className="block text-xs text-muted">{r.sub}</span>
             </td>
             <td
               className={cn(
-                "py-2.5 pl-3 text-right whitespace-nowrap tabular-nums",
+                "border border-line px-3 py-2.5 text-right whitespace-nowrap tabular-nums",
                 r.danger && "text-danger",
               )}
             >
               {r.value}
             </td>
-            <td className="py-2.5 pl-4">
+            <td className="border border-line px-3 py-2.5">
               <span className="block text-xs font-medium tabular-nums">{pct(r.rate)}</span>
               {r.rate !== null && (
                 <span className="mt-1 block h-1.5 rounded-full bg-primary-100" aria-hidden>

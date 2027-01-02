@@ -1,13 +1,10 @@
 import Link from "next/link";
-import { ExportButton, Pager, PillTabs, StackTable, StatusTag } from "@/components/kit";
+import { ExportButton, PillTabs, StackTable, StatusTag } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatDateTime } from "@/lib/dates";
+import { readQuery, readSort, SORTS } from "@/lib/table";
 import { requireAdmin } from "@/server/auth/guards";
-import {
-  listRegistrations,
-  REG_PAGE_SIZE,
-  registrationCounts,
-} from "@/server/services/registrations";
+import { listRegistrations, registrationCounts } from "@/server/services/registrations";
 
 export const metadata = { title: "Registrations" };
 
@@ -18,24 +15,25 @@ type Status = (typeof STATUSES)[number];
 export default async function RegistrationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; page?: string; q?: string; sort?: string }>;
 }) {
   await requireAdmin();
   const sp = await searchParams;
   const status: Status = STATUSES.includes(sp.status as Status) ? (sp.status as Status) : "new";
   const page = Math.max(1, Number(sp.page) || 1);
+  const q = readQuery(sp.q);
+  const sort = readSort("registrations", sp.sort, status === "new" ? "oldest" : "newest");
   const [{ rows, total }, counts] = await Promise.all([
-    listRegistrations(status, page),
+    listRegistrations(status, { page, q, sort }),
     registrationCounts(),
   ]);
-  const pages = Math.max(1, Math.ceil(total / REG_PAGE_SIZE));
 
   return (
     <>
       <PageHeader
         title="Registrations"
         description="Online registrations from the public forms. Approving one creates the student's account and emails their sign-in details."
-        actions={<ExportButton table="registrations" query={{ status }} />}
+        actions={<ExportButton table="registrations" query={{ status, q, sort }} />}
       />
       <PillTabs
         aria-label="Status"
@@ -50,6 +48,7 @@ export default async function RegistrationsPage({
       />
       <StackTable
         caption="Registrations"
+        paging={{ page, total, q, sort, sorts: SORTS.registrations, query: { status } }}
         rows={rows}
         rowKey={(r) => r.id}
         emptyText={status === "new" ? "No new registrations." : `No ${status} registrations.`}
@@ -58,6 +57,7 @@ export default async function RegistrationsPage({
             key: "name",
             header: "Name",
             primary: true,
+            avatar: (r) => r.fullName,
             cell: (r) => (
               <Link
                 href={`/admin/registrations/${r.id}`}
@@ -86,7 +86,6 @@ export default async function RegistrationsPage({
           },
         ]}
       />
-      <Pager page={page} pages={pages} query={{ status }} />
     </>
   );
 }

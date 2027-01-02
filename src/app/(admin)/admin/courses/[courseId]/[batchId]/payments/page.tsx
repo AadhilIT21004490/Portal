@@ -1,15 +1,11 @@
 import Link from "next/link";
-import { ExportButton, KpiCard, Pager, StackTable, StatusTag } from "@/components/kit";
+import { ExportButton, KpiCard, StackTable, StatusTag } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatDay } from "@/lib/dates";
 import { formatMoney, toCents } from "@/lib/money";
+import { readQuery, readSort, SORTS } from "@/lib/table";
 import { requireAdmin } from "@/server/auth/guards";
-import {
-  batchMoney,
-  listPayments,
-  PAYMENT_PAGE_SIZE,
-  sumBatchMoney,
-} from "@/server/services/payments";
+import { batchMoney, listPayments, sumBatchMoney } from "@/server/services/payments";
 import { batchStudents } from "@/server/services/students";
 import { RecordPaymentDialog } from "../../../../payments/payment-dialogs";
 import { PaymentsTable } from "../../../../payments/payments-table";
@@ -24,19 +20,23 @@ export default async function BatchPaymentsPage({
   searchParams,
 }: {
   params: Promise<{ courseId: string; batchId: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; q?: string; sort?: string }>;
 }) {
   await requireAdmin();
   const { courseId, batchId } = await params;
-  const page = Math.max(1, Number((await searchParams).page) || 1);
+  const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page) || 1);
+  const q = readQuery(sp.q);
+  const sort = readSort("money", sp.sort, "newest");
   const batch = await loadBatch(courseId, batchId);
   const { course } = batch;
   const cur = course.currency;
   const [money, students, pending, all, rates] = await Promise.all([
     batchMoney({ batchId }),
     batchStudents(batchId),
-    listPayments({ batchId, status: "pending" }),
-    listPayments({ batchId, page }),
+    // All of them: none waiting may be missed. The table pages them in the browser.
+    listPayments({ batchId, status: "pending", pageSize: 1000 }),
+    listPayments({ batchId, q, sort, page }),
     ratesMap(),
   ]);
   const t = sumBatchMoney(money);
@@ -72,19 +72,22 @@ export default async function BatchPaymentsPage({
 
       {pending.total > 0 && (
         <section className="mb-8" aria-labelledby="pending-h">
-          <h2 id="pending-h" className="mb-3 text-lg font-semibold">
-            Awaiting check
-          </h2>
-          <PaymentsTable rows={pending.rows} rates={rates} emptyText="" showCourse={false} />
+          <PaymentsTable
+            title="Awaiting check"
+            titleId="pending-h"
+            rows={pending.rows}
+            rates={rates}
+            emptyText=""
+            showCourse={false}
+          />
         </section>
       )}
 
       <section className="mb-8" aria-labelledby="by-student-h">
-        <h2 id="by-student-h" className="mb-3 text-lg font-semibold">
-          By {people}
-        </h2>
         <StackTable
           caption={`Balances by ${people}`}
+          title={`By ${people}`}
+          titleId="by-student-h"
           rows={students.rows}
           rowKey={(r) => r.enrolmentId}
           emptyText={`No ${people}s yet.`}
@@ -103,6 +106,8 @@ export default async function BatchPaymentsPage({
               key: "name",
               header: "Name",
               primary: true,
+              avatar: (r) => r.name,
+              sort: (r) => r.name,
               cell: (r) => (
                 <Link
                   href={`/admin/students/${r.studentId}`}
@@ -117,6 +122,7 @@ export default async function BatchPaymentsPage({
             {
               key: "balance",
               header: "Balance",
+              sort: (r) => toCents(r.balance),
               align: "right",
               cell: (r) => (
                 <span
@@ -129,6 +135,7 @@ export default async function BatchPaymentsPage({
             {
               key: "due",
               header: "Due by",
+              sort: (r) => r.dueDate,
               cell: (r) => (
                 <span className="inline-flex items-center gap-2">
                   {toCents(r.balance) > 0n && (
@@ -162,16 +169,15 @@ export default async function BatchPaymentsPage({
       </section>
 
       <section aria-labelledby="all-h">
-        <h2 id="all-h" className="mb-3 text-lg font-semibold">
-          All payments
-        </h2>
         <PaymentsTable
+          title="All payments"
+          titleId="all-h"
+          paging={{ page, total: all.total, q, sort, sorts: SORTS.money }}
           rows={all.rows}
           rates={rates}
           emptyText="No payments yet."
           showCourse={false}
         />
-        <Pager page={page} pages={Math.max(1, Math.ceil(all.total / PAYMENT_PAGE_SIZE))} />
       </section>
     </>
   );

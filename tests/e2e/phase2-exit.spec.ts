@@ -137,7 +137,7 @@ test("admin adds a course, its syllabus with a material, and a batch (FR-2.5, FR
 
     // The audit log has the new course.
     await page.goto("/admin/audit?entity=Course");
-    await expect(page.getByText(`by ${admin.name}`).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: admin.name }).first()).toBeVisible();
   } finally {
     await archiveCourseByCode(code);
     await archiveUser(admin.id);

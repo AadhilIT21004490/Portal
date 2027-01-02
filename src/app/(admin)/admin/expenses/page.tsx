@@ -1,12 +1,13 @@
 import Link from "next/link";
-import { ExportButton, KpiCard, Pager, StackTable } from "@/components/kit";
+import { ExportButton, KpiCard, StackTable } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { EXPENSE_CATEGORIES } from "@/lib/finance";
 import { MONTHS, formatDay, toDateInputValue } from "@/lib/dates";
 import { formatAmount, formatMoney } from "@/lib/money";
+import { readQuery, readSort, SORTS } from "@/lib/table";
 import { requireAdmin } from "@/server/auth/guards";
 import { listCourses } from "@/server/services/courses";
-import { EXPENSE_PAGE_SIZE, financeYears, listExpenses } from "@/server/services/finance";
+import { financeYears, listExpenses } from "@/server/services/finance";
 import { ratesMap, todayInput } from "../payments/refs";
 import { AddExpenseButton, ExpenseActions } from "./expenses-client";
 
@@ -15,7 +16,15 @@ export const metadata = { title: "Expenses" };
 const UUID = /^[0-9a-f-]{36}$/i;
 const select = "h-10 max-w-64 rounded-lg border border-line bg-white px-3 text-sm";
 
-type Search = { year?: string; month?: string; category?: string; course?: string; page?: string };
+type Search = {
+  q?: string;
+  sort?: string;
+  year?: string;
+  month?: string;
+  category?: string;
+  course?: string;
+  page?: string;
+};
 
 /** FR-8.1: expenses with category, course, currency, locked LKR rate and receipts. */
 export default async function ExpensesPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -29,8 +38,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const course =
     sp.course === "general" || (sp.course && UUID.test(sp.course)) ? sp.course : undefined;
   const page = Math.max(1, Number(sp.page) || 1);
+  const q = readQuery(sp.q);
+  const sort = readSort("money", sp.sort, "newest");
   const [list, courses, rates] = await Promise.all([
-    listExpenses({ year, month, category, course, page }),
+    listExpenses({ year, month, category, course, q, sort, page }),
     listCourses(),
     ratesMap(),
   ]);
@@ -45,13 +56,15 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         description="Each expense is converted to LKR at the rate entered, locked once saved. Totals feed Finance."
         actions={
           <>
-            <ExportButton table="expenses" query={{ year, month, category, course }} />
+            <ExportButton table="expenses" query={{ year, month, category, course, q, sort }} />
             <AddExpenseButton rates={rates} today={today} courses={courseOptions} />
           </>
         }
       />
       <div className="mb-5 flex flex-wrap items-end gap-3">
         <form method="get" className="flex flex-wrap items-end gap-2" aria-label="Filter expenses">
+          {q && <input type="hidden" name="q" value={q} />}
+          <input type="hidden" name="sort" value={sort} />
           <label className="grid gap-1 text-xs text-muted">
             Year
             <select name="year" defaultValue={String(year)} className={select}>
@@ -108,6 +121,14 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       </div>
       <StackTable
         caption={`Expenses, ${period}`}
+        paging={{
+          page,
+          total: list.total,
+          q,
+          sort,
+          sorts: SORTS.money,
+          query: { year: String(year), month: month ? String(month) : undefined, category, course },
+        }}
         rows={list.rows}
         rowKey={(r) => r.id}
         emptyText="No expenses for this period."
@@ -180,11 +201,6 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
             ),
           },
         ]}
-      />
-      <Pager
-        page={page}
-        pages={Math.max(1, Math.ceil(list.total / EXPENSE_PAGE_SIZE))}
-        query={{ year: String(year), month: month ? String(month) : undefined, category, course }}
       />
     </>
   );

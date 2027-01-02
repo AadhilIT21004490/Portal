@@ -1,4 +1,5 @@
 import "server-only";
+import { TABLE_PAGE_SIZE, type SortOf } from "@/lib/table";
 import type { Prisma } from "@/generated/prisma/client";
 import type { RequestContext } from "@/server/auth/guards";
 import { prisma, TX_OPTIONS } from "@/server/db";
@@ -20,7 +21,13 @@ import type { ExpenseEditInput, ExpenseInput } from "@/server/validation/finance
 export class FinanceError extends Error {}
 
 export const EXPENSE_RECEIPT = "expense_receipt";
-export const EXPENSE_PAGE_SIZE = 50;
+
+const EXPENSE_ORDER: Record<SortOf<"money">, Prisma.ExpenseOrderByWithRelationInput> = {
+  newest: { date: "desc" },
+  oldest: { date: "asc" },
+  high: { amountLkr: "desc" },
+  low: { amountLkr: "asc" },
+};
 
 const live = { archivedAt: null };
 
@@ -109,6 +116,9 @@ export interface ExpenseFilters {
   category?: string;
   /** A course id, or "general" for expenses with no course. */
   course?: string;
+  /** Description or note. */
+  q?: string;
+  sort?: SortOf<"money">;
   page?: number;
   /** Exports ask for more rows than a screen page. */
   pageSize?: number;
@@ -127,6 +137,14 @@ function expenseWhere(f: ExpenseFilters): Prisma.ExpenseWhereInput {
     date: { gte: from, lt: to },
     ...(f.category ? { category: f.category } : {}),
     ...(f.course === "general" ? { courseId: null } : f.course ? { courseId: f.course } : {}),
+    ...(f.q
+      ? {
+          OR: [
+            { description: { contains: f.q, mode: "insensitive" } },
+            { note: { contains: f.q, mode: "insensitive" } },
+          ],
+        }
+      : {}),
   };
 }
 
@@ -136,9 +154,9 @@ export async function listExpenses(f: ExpenseFilters) {
   const [rows, total, sum] = await Promise.all([
     prisma.expense.findMany({
       where,
-      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-      skip: (page - 1) * (f.pageSize ?? EXPENSE_PAGE_SIZE),
-      take: f.pageSize ?? EXPENSE_PAGE_SIZE,
+      orderBy: [EXPENSE_ORDER[f.sort ?? "newest"], { createdAt: "desc" }, { id: "asc" }],
+      skip: (page - 1) * (f.pageSize ?? TABLE_PAGE_SIZE),
+      take: f.pageSize ?? TABLE_PAGE_SIZE,
       include: {
         course: { select: { id: true, name: true, code: true } },
         recordedBy: { select: { name: true } },

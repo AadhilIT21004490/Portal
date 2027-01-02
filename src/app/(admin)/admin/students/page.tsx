@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
-import { ExportButton, Pager, StackTable, StatusTag } from "@/components/kit";
+import { ExportButton, StackTable, StatusTag } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { readQuery, readSort, SORTS } from "@/lib/table";
 import { requireAdmin } from "@/server/auth/guards";
 import { listCourses } from "@/server/services/courses";
-import { searchStudents, STUDENT_PAGE_SIZE } from "@/server/services/students";
+import { searchStudents } from "@/server/services/students";
 
 export const metadata = { title: "Students" };
 
@@ -16,38 +15,29 @@ const UUID = /^[0-9a-f-]{36}$/i;
 export default async function StudentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; course?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; course?: string; page?: string; sort?: string }>;
 }) {
   await requireAdmin();
   const sp = await searchParams;
-  const q = (sp.q ?? "").slice(0, 100);
+  const q = readQuery(sp.q);
+  const sort = readSort("students", sp.sort, "name");
   const courseId = sp.course && UUID.test(sp.course) ? sp.course : undefined;
   const page = Math.max(1, Number(sp.page) || 1);
   const [{ rows, total }, courses] = await Promise.all([
-    searchStudents({ q, courseId, page }),
+    searchStudents({ q, sort, courseId, page }),
     listCourses(),
   ]);
-  const pages = Math.max(1, Math.ceil(total / STUDENT_PAGE_SIZE));
 
   return (
     <>
       <PageHeader
         title="Students"
         description={`${total} ${total === 1 ? "student" : "students"}${q || courseId ? " found" : " across all courses"}. Add a student from a batch's Student details page.`}
-        actions={<ExportButton table="students" query={{ q, course: courseId }} />}
+        actions={<ExportButton table="students" query={{ q, sort, course: courseId }} />}
       />
-      <form method="get" role="search" className="mb-4 flex flex-col gap-2 tab:flex-row">
-        <label htmlFor="q" className="sr-only">
-          Search students
-        </label>
-        <Input
-          id="q"
-          name="q"
-          type="search"
-          defaultValue={q}
-          placeholder="Name, email, phone or batch code"
-          className="tab:flex-1"
-        />
+      <form method="get" aria-label="Filter students" className="mb-4 flex flex-wrap gap-2">
+        {q && <input type="hidden" name="q" value={q} />}
+        <input type="hidden" name="sort" value={sort} />
         <label htmlFor="course" className="sr-only">
           Course
         </label>
@@ -64,12 +54,13 @@ export default async function StudentsPage({
             </option>
           ))}
         </select>
-        <Button type="submit">
-          <Search /> Search
+        <Button type="submit" variant="outline">
+          Show
         </Button>
       </form>
       <StackTable
         caption="Students"
+        paging={{ page, total, q, sort, sorts: SORTS.students, query: { course: courseId } }}
         rows={rows}
         rowKey={(r) => r.id}
         emptyText={
@@ -82,6 +73,7 @@ export default async function StudentsPage({
             key: "name",
             header: "Name",
             primary: true,
+            avatar: (r) => r.fullName,
             cell: (r) => (
               <span className="inline-flex items-center gap-2">
                 <Link
@@ -126,7 +118,6 @@ export default async function StudentsPage({
           },
         ]}
       />
-      <Pager page={page} pages={pages} query={{ q, course: courseId }} />
     </>
   );
 }

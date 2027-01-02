@@ -1,18 +1,17 @@
 import Link from "next/link";
 import { Filter } from "lucide-react";
-import { ExportButton, KpiCard, Pager } from "@/components/kit";
+import { ExportButton, KpiCard, StackTable } from "@/components/kit";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { MONTHS } from "@/lib/dates";
 import { formatAmount, formatMoney, fromCents, toCents } from "@/lib/money";
+import { readQuery, readSort, SORTS } from "@/lib/table";
 import { requireAdmin } from "@/server/auth/guards";
 import { coursesWithBatches } from "@/server/services/courses";
 import {
   batchMoney,
   listPayments,
   monthCourseMatrix,
-  PAYMENT_PAGE_SIZE,
   paymentYears,
   sumBatchMoney,
   type PaymentFilters,
@@ -33,9 +32,11 @@ type Search = {
   batch?: string;
   status?: string;
   page?: string;
+  q?: string;
+  sort?: string;
 };
 
-function readFilters(sp: Search, years: number[]): PaymentFilters & { year: number } {
+function readFilters(sp: Search, years: number[]) {
   const year = years.includes(Number(sp.year)) ? Number(sp.year) : years[0]!;
   const month = Number(sp.month);
   return {
@@ -47,7 +48,9 @@ function readFilters(sp: Search, years: number[]): PaymentFilters & { year: numb
       ? (sp.status as PaymentFilters["status"])
       : undefined,
     page: Math.max(1, Number(sp.page) || 1),
-  };
+    q: readQuery(sp.q),
+    sort: readSort("money", sp.sort, "newest"),
+  } satisfies PaymentFilters;
 }
 
 const select = "h-10 max-w-64 rounded-lg border border-line bg-white px-3 text-sm";
@@ -64,7 +67,6 @@ export default async function AllPaymentsPage({ searchParams }: { searchParams: 
     coursesWithBatches(),
     ratesMap(),
   ]);
-  const pages = Math.max(1, Math.ceil(result.total / PAYMENT_PAGE_SIZE));
   const t = result.totals;
   const query = {
     year: String(f.year),
@@ -88,7 +90,7 @@ export default async function AllPaymentsPage({ searchParams }: { searchParams: 
       <PageHeader
         title="All payments"
         description="Every payment across courses. LKR values use each payment's locked rate; refunds are deducted."
-        actions={<ExportButton table="payments" query={query} />}
+        actions={<ExportButton table="payments" query={{ ...query, q: f.q, sort: f.sort }} />}
       />
 
       <form
@@ -96,6 +98,8 @@ export default async function AllPaymentsPage({ searchParams }: { searchParams: 
         className="mb-5 flex flex-wrap items-end gap-2"
         aria-label="Filter payments"
       >
+        {f.q && <input type="hidden" name="q" value={f.q} />}
+        <input type="hidden" name="sort" value={f.sort} />
         <label className="grid gap-1 text-xs text-muted">
           Year
           <select name="year" defaultValue={String(f.year)} className={select}>
@@ -178,136 +182,117 @@ export default async function AllPaymentsPage({ searchParams }: { searchParams: 
         rows={result.rows}
         rates={rates}
         emptyText="No payments match these filters."
+        paging={{
+          page: result.page,
+          total: result.total,
+          q: f.q,
+          sort: f.sort,
+          sorts: SORTS.money,
+          query,
+        }}
       />
-      <Pager page={result.page} pages={pages} query={query} />
 
       <section className="mt-10" aria-labelledby="matrix-h">
-        <h2 id="matrix-h" className="mb-1 text-lg font-semibold">
-          LKR received by month, {f.year}
-        </h2>
-        <p className="mb-3 text-sm text-muted">
+        <StackTable
+          kind="summary"
+          caption="LKR received by month and course"
+          title={`LKR received by month, ${f.year}`}
+          titleId="matrix-h"
+          rows={MONTHS.slice(0, months).map((name, i) => ({ name, month: i + 1 }))}
+          rowKey={(m) => m.name}
+          columns={[
+            { key: "month", header: "Month", primary: true, cell: (m) => m.name },
+            ...courses.map((c) => ({
+              key: c.id,
+              header: c.code,
+              align: "right" as const,
+              cell: (m: { month: number }) => {
+                const lkr = cell(m.month, c.id);
+                return lkr ? formatAmount(lkr) : <span className="text-muted">–</span>;
+              },
+            })),
+            {
+              key: "total",
+              header: "Total",
+              align: "right",
+              cell: (m) => <strong>{formatAmount(monthTotal(m.month))}</strong>,
+            },
+          ]}
+          footer={{
+            month: f.year,
+            ...Object.fromEntries(courses.map((c) => [c.id, formatAmount(courseTotal(c.id))])),
+            total: formatAmount(yearTotal),
+          }}
+        />
+        <p className="mt-2 text-sm text-muted">
           Confirmed payments by payment date, minus refunds by refund date.
         </p>
-        <div
-          className="overflow-x-auto rounded-2xl border border-line bg-white"
-          tabIndex={0}
-          role="region"
-          aria-label="LKR received by month"
-        >
-          <table className="w-full text-sm">
-            <caption className="sr-only">LKR received by month and course</caption>
-            <thead className="bg-primary-50 text-xs text-primary-800 uppercase">
-              <tr>
-                <th scope="col" className="px-3 py-2 text-left">
-                  Month
-                </th>
-                {courses.map((c) => (
-                  <th key={c.id} scope="col" className="px-3 py-2 text-right whitespace-nowrap">
-                    {c.code}
-                  </th>
-                ))}
-                <th scope="col" className="px-3 py-2 text-right">
-                  Total
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line tabular-nums">
-              {MONTHS.slice(0, months).map((m, i) => (
-                <tr key={m}>
-                  <th scope="row" className="px-3 py-2 text-left font-medium">
-                    {m}
-                  </th>
-                  {courses.map((c) => (
-                    <td key={c.id} className="px-3 py-2 text-right">
-                      {cell(i + 1, c.id) ? (
-                        formatAmount(cell(i + 1, c.id)!)
-                      ) : (
-                        <span className="text-muted">–</span>
-                      )}
-                    </td>
-                  ))}
-                  <td className="px-3 py-2 text-right font-semibold">
-                    {formatAmount(monthTotal(i + 1))}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot className="border-t-2 border-line bg-page/60 font-semibold tabular-nums">
-              <tr>
-                <th scope="row" className="px-3 py-2 text-left">
-                  {f.year}
-                </th>
-                {courses.map((c) => (
-                  <td key={c.id} className="px-3 py-2 text-right">
-                    {formatAmount(courseTotal(c.id))}
-                  </td>
-                ))}
-                <td className="px-3 py-2 text-right">{formatAmount(yearTotal)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
       </section>
 
       <section className="mt-10" aria-labelledby="courses-h">
         <h2 id="courses-h" className="mb-3 text-lg font-semibold">
           By course and batch
         </h2>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 xl:grid-cols-2">
           {courses.map((c) => {
             const rows = money.filter((r) => r.courseId === c.id);
             const sum = sumBatchMoney(rows);
+            const of = (id: string) => rows.find((x) => x.batchId === id);
             return (
-              <Card key={c.id}>
-                <h3 className="mb-3 font-semibold">
-                  {c.name} <span className="text-sm font-normal text-muted">({c.currency})</span>
-                </h3>
-                <table className="w-full text-sm tabular-nums">
-                  <thead className="text-xs text-muted uppercase">
-                    <tr>
-                      <th className="py-1 text-left font-medium">
-                        {c.grouping === "batch" ? "Batch" : "Session"}
-                      </th>
-                      <th className="py-1 text-right font-medium">Fee</th>
-                      <th className="py-1 text-right font-medium">Paid</th>
-                      <th className="py-1 text-right font-medium">Outstanding</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {c.batches.map((b) => {
-                      const r = rows.find((x) => x.batchId === b.id);
-                      return (
-                        <tr key={b.id}>
-                          <td className="py-1.5">
-                            <Link
-                              href={`/admin/courses/${c.id}/${b.id}/payments`}
-                              className="text-primary hover:underline"
-                            >
-                              {b.code}
-                            </Link>{" "}
-                            <span className="text-xs text-muted">{r?.students ?? 0}</span>
-                          </td>
-                          <td className="py-1.5 text-right">{formatAmount(r?.net ?? "0")}</td>
-                          <td className="py-1.5 text-right">{formatAmount(r?.paid ?? "0")}</td>
-                          <td className="py-1.5 text-right">
-                            {formatAmount(r?.outstanding ?? "0")}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot className="border-t-2 border-line font-semibold">
-                    <tr>
-                      <td className="py-1.5">Total</td>
-                      <td className="py-1.5 text-right">{formatMoney(sum.net, c.currency)}</td>
-                      <td className="py-1.5 text-right">{formatMoney(sum.paid, c.currency)}</td>
-                      <td className="py-1.5 text-right">
-                        {formatMoney(sum.outstanding, c.currency)}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </Card>
+              <StackTable
+                key={c.id}
+                kind="summary"
+                caption={`${c.name} by ${c.grouping === "batch" ? "batch" : "session"}`}
+                title={`${c.name} (${c.currency})`}
+                titleAs="h3"
+                rows={c.batches}
+                rowKey={(b) => b.id}
+                emptyText="Nothing here yet."
+                columns={[
+                  {
+                    key: "batch",
+                    header: c.grouping === "batch" ? "Batch" : "Session",
+                    primary: true,
+                    cell: (b) => (
+                      <>
+                        <Link
+                          href={`/admin/courses/${c.id}/${b.id}/payments`}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {b.code}
+                        </Link>{" "}
+                        <span className="text-xs font-normal text-muted">
+                          {of(b.id)?.students ?? 0}
+                        </span>
+                      </>
+                    ),
+                  },
+                  {
+                    key: "fee",
+                    header: "Fee",
+                    align: "right",
+                    cell: (b) => formatAmount(of(b.id)?.net ?? "0"),
+                  },
+                  {
+                    key: "paid",
+                    header: "Paid",
+                    align: "right",
+                    cell: (b) => formatAmount(of(b.id)?.paid ?? "0"),
+                  },
+                  {
+                    key: "outstanding",
+                    header: "Outstanding",
+                    align: "right",
+                    cell: (b) => formatAmount(of(b.id)?.outstanding ?? "0"),
+                  },
+                ]}
+                footer={{
+                  batch: "Total",
+                  fee: formatMoney(sum.net, c.currency),
+                  paid: formatMoney(sum.paid, c.currency),
+                  outstanding: formatMoney(sum.outstanding, c.currency),
+                }}
+              />
             );
           })}
         </div>

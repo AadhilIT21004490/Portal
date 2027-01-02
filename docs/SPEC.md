@@ -283,7 +283,7 @@ Targets assume up to about 1,000 students, a small number of admin users and 100
 | NFR-2.1 | Pages load in under 2.5 s (Largest Contentful Paint) on a 4G phone. | Must |
 | NFR-2.2 | 95% of API responses in under 500 ms at 100 concurrent users. | Must |
 | NFR-2.3 | File uploads up to 25 MB per file for class materials and 10 MB for receipts, with an upload progress bar. | Must |
-| NFR-2.4 | Lists over 50 rows are paginated or virtualised; dashboard totals come from indexed SQL queries. | Should |
+| NFR-2.4 | Tables show 20 rows a page, with search, "Sort by", row numbers and page numbers, and say how many entries there are; dashboard totals come from indexed SQL queries. | Should |
 
 ### A4.3 Availability, backup and recovery
 

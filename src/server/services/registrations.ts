@@ -1,4 +1,6 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
+import { TABLE_PAGE_SIZE, type SortOf } from "@/lib/table";
 import { z } from "zod";
 import type { Batch, Course } from "@/generated/prisma/client";
 import { PAYMENT_CURRENCIES } from "@/lib/currency";
@@ -205,18 +207,36 @@ export async function submitRegistration(input: {
 // Admin side
 // ---------------------------------------------------------------------------
 
-export const REG_PAGE_SIZE = 50;
+const REG_ORDER: Record<SortOf<"registrations">, Prisma.RegistrationOrderByWithRelationInput> = {
+  oldest: { createdAt: "asc" },
+  newest: { createdAt: "desc" },
+  name: { fullName: "asc" },
+};
 
 export async function listRegistrations(
   status: "new" | "approved" | "rejected",
-  page = 1,
-  pageSize = REG_PAGE_SIZE,
+  opts: { page?: number; pageSize?: number; q?: string; sort?: SortOf<"registrations"> } = {},
 ) {
-  const where = { ...live, status };
+  const { page = 1, pageSize = TABLE_PAGE_SIZE, q } = opts;
+  const sort = opts.sort ?? (status === "new" ? "oldest" : "newest");
+  const where: Prisma.RegistrationWhereInput = {
+    ...live,
+    status,
+    ...(q
+      ? {
+          OR: [
+            { fullName: { contains: q, mode: "insensitive" } },
+            { email: { contains: q.toLowerCase() } },
+            { course: { name: { contains: q, mode: "insensitive" } } },
+            { batch: { code: { contains: q, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
   const [rows, total] = await Promise.all([
     prisma.registration.findMany({
       where,
-      orderBy: { createdAt: status === "new" ? "asc" : "desc" },
+      orderBy: [REG_ORDER[sort], { id: "asc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
       include: { course: { select: { name: true } }, batch: { select: { code: true } } },

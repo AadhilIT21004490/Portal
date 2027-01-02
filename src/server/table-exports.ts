@@ -17,6 +17,7 @@ import {
   type PaymentFilters,
 } from "@/server/services/payments";
 import { insightCourses, insightsReport, insightYears } from "@/server/services/insights";
+import { auditWhere } from "@/server/services/audit-list";
 import { listRegistrations } from "@/server/services/registrations";
 import { batchStudents, searchStudents, studentProfile } from "@/server/services/students";
 import type { Sheet, SheetColumn } from "@/server/xlsx";
@@ -24,6 +25,7 @@ import { EXPENSE_CATEGORIES } from "@/lib/finance";
 import { MONTHS, formatDate, formatDateTime, formatDay } from "@/lib/dates";
 import { MOCK_STATUS_LABEL, VERDICT_LABEL } from "@/lib/mocks";
 import { fromCents, toCents } from "@/lib/money";
+import { readQuery, readSort } from "@/lib/table";
 import { PAYMENT_SOURCE_LABEL, PAYMENT_STATUS_LABEL } from "@/lib/payments";
 
 /**
@@ -56,6 +58,11 @@ const monthParam = (sp: URLSearchParams) => {
   return m >= 1 && m <= 12 ? m : undefined;
 };
 const today = () => formatDate(new Date()).replace(/ /g, "-");
+/** q and sort of the money lists. */
+const searchAndSort = (sp: URLSearchParams) => ({
+  q: readQuery(sp.get("q")),
+  sort: readSort("money", sp.get("sort"), "newest"),
+});
 const yesNo = (v: boolean) => (v ? "Yes" : "No");
 const money = (header: string): SheetColumn => ({ header, kind: "money" });
 const text = (header: string, width?: number): SheetColumn => ({ header, width });
@@ -74,11 +81,12 @@ async function liveBatch(sp: URLSearchParams) {
 // Lists
 // ---------------------------------------------------------------------------
 
-/** /admin/students (FR-4.4): q, course. */
+/** /admin/students (FR-4.4): q, sort, course. */
 const students: Builder = async (sp) => {
-  const q = (sp.get("q") ?? "").slice(0, 100);
+  const q = readQuery(sp.get("q"));
+  const sort = readSort("students", sp.get("sort"), "name");
   const courseId = uuidParam(sp, "course");
-  const { rows } = await searchStudents({ q, courseId, pageSize: EXPORT_MAX_ROWS });
+  const { rows } = await searchStudents({ q, sort, courseId, pageSize: EXPORT_MAX_ROWS });
   return {
     file: `acl-students-${today()}`,
     entity: "Student",
@@ -120,7 +128,11 @@ const REG_LABEL = { new: "New", approved: "Approved", rejected: "Rejected" } as 
 const registrations: Builder = async (sp) => {
   const s = sp.get("status");
   const status = REG_STATUSES.find((x) => x === s) ?? "new";
-  const { rows } = await listRegistrations(status, 1, EXPORT_MAX_ROWS);
+  const { rows } = await listRegistrations(status, {
+    q: readQuery(sp.get("q")),
+    sort: readSort("registrations", sp.get("sort"), status === "new" ? "oldest" : "newest"),
+    pageSize: EXPORT_MAX_ROWS,
+  });
   return {
     file: `acl-registrations-${status}-${today()}`,
     entity: "Registration",
@@ -157,7 +169,11 @@ const refunds: Builder = async (sp) => {
   const years = await paymentYears();
   const y = sp.get("year");
   const year = y === "all" ? undefined : years.includes(Number(y)) ? Number(y) : years[0];
-  const { rows, totalLkr } = await listRefunds({ year, pageSize: EXPORT_MAX_ROWS });
+  const { rows, totalLkr } = await listRefunds({
+    year,
+    ...searchAndSort(sp),
+    pageSize: EXPORT_MAX_ROWS,
+  });
   return {
     file: `acl-refunds-${year ?? "all-years"}`,
     entity: "Refund",
@@ -238,6 +254,7 @@ const payments: Builder = async (sp) => {
     courseId: uuidParam(sp, "course"),
     batchId: uuidParam(sp, "batch"),
     status: PAYMENT_STATUSES.find((x) => x === s),
+    ...searchAndSort(sp),
     pageSize: EXPORT_MAX_ROWS,
   };
   const [list, matrix, byBatch, courses] = await Promise.all([
@@ -320,7 +337,14 @@ const expenses: Builder = async (sp) => {
   const c = sp.get("category");
   const category = EXPENSE_CATEGORIES.find((x) => x === c);
   const course = sp.get("course") === "general" ? "general" : uuidParam(sp, "course");
-  const list = await listExpenses({ year, month, category, course, pageSize: EXPORT_MAX_ROWS });
+  const list = await listExpenses({
+    year,
+    month,
+    category,
+    course,
+    ...searchAndSort(sp),
+    pageSize: EXPORT_MAX_ROWS,
+  });
   return {
     file: `acl-expenses-${year}${month ? `-${String(month).padStart(2, "0")}` : ""}`,
     entity: "Expense",
@@ -444,9 +468,10 @@ const json = (v: unknown) => (v == null ? null : JSON.stringify(v).slice(0, CELL
 const audit: Builder = async (sp) => {
   const e = sp.get("entity");
   const entity = AUDIT_ENTITIES.find((x) => x === e);
+  const sort = readSort("audit", sp.get("sort"), "newest");
   const rows = await prisma.auditLog.findMany({
-    where: entity ? { entity } : {},
-    orderBy: { createdAt: "desc" },
+    where: auditWhere(entity, readQuery(sp.get("q"))),
+    orderBy: { createdAt: sort === "oldest" ? "asc" : "desc" },
     take: EXPORT_MAX_ROWS,
     include: { actor: { select: { name: true, email: true } } },
   });
